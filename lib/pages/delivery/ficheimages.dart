@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mplusdelivery/theme/styles.dart';
 import 'package:mplusdelivery/util/returnmessages.dart';
@@ -28,7 +27,7 @@ class _FicheImagesState extends State<FicheImages> {
     final ImagePicker picker = ImagePicker();
     final XFile? photo = await picker.pickImage(source: ImageSource.camera);
     Uint8List? imagebytes =
-        await FlutterImageCompress.compressWithFile(photo!.path, quality: 60);
+        await Utils().compressImage(photo!.path, quality: 60);
     setState(() {
       widget.fiche.pointFicheImages.add(imagebytes!);
     });

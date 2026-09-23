@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'package:date_format/date_format.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:syncfusion_flutter_datagrid/datagrid.dart';
 import '../model/fiche.dart';
 import 'api.dart';
+import 'package:image/image.dart' as img;
 
 class Utils {
   String encryptData(String clearData, String keyWord) {
@@ -188,7 +190,7 @@ class Utils {
           await file.writeAsBytes(imageData as List<int>);
           bool res = false;
           try {
-            res = await ftpConnect.uploadFileWithRetry(file, pRetryCount: 2);
+            res = await ftpConnect.uploadFile(file);
           } catch (e) {
             indexImage++;
             File file1 =
@@ -196,14 +198,14 @@ class Utils {
                     .create();
             await file1.writeAsBytes(imageData as List<int>);
             try {
-              res = await ftpConnect.uploadFileWithRetry(file1, pRetryCount: 2);
+              res = await ftpConnect.uploadFile(file1);
             } catch (e) {
               indexImage++;
               File file2 =
                   await File('${tempDir.path}/${ficheNumber}_$indexImage.jpg')
                       .create();
               await file2.writeAsBytes(imageData as List<int>);
-              res = await ftpConnect.uploadFileWithRetry(file2, pRetryCount: 2);
+              res = await ftpConnect.uploadFile(file2);
             }
           }
 
@@ -361,5 +363,29 @@ class Utils {
       default:
         return '';
     }
+  }
+
+  Future<Uint8List?> compressImage(
+      String path, {
+        int quality = 60,
+        int maxWidth = 1280,
+      }) async {
+    final bytes = await File(path).readAsBytes();
+
+    // Ağır iş ayrı isolate-də gedir ki, UI donmasın
+    return Isolate.run(() {
+      img.Image? image = img.decodeImage(bytes);
+      if (image == null) return null;
+
+      // EXIF-ə görə şəkli düz çevirir (telefon kamerası şəkilləri üçün vacibdir)
+      image = img.bakeOrientation(image);
+
+      // Ölçünü kiçildir (fayl həcmini ən çox bu azaldır)
+      if (image.width > maxWidth) {
+        image = img.copyResize(image, width: maxWidth);
+      }
+
+      return img.encodeJpg(image, quality: quality);
+    });
   }
 }
