@@ -258,54 +258,55 @@ class _ReportState extends State<Report> {
                                   cells: [
                                     DataCell(Text(
                                       data.sharingCode.toString(),
-                                      style: getRowTextStyle(data.ficheType),
+                                      style: getRowTextStyle(data.ficheType,data.status
+                                      ),
                                     )),
                                     DataCell(Text(data.sharingDate.toString(),
                                         style:
-                                            getRowTextStyle(data.ficheType))),
+                                            getRowTextStyle(data.ficheType,data.status))),
                                     DataCell(Text(data.clientCode.toString(),
                                         style:
-                                            getRowTextStyle(data.ficheType))),
+                                            getRowTextStyle(data.ficheType,data.status))),
                                     DataCell(Text(
                                         data.clientDescription.toString(),
                                         style:
-                                            getRowTextStyle(data.ficheType))),
+                                            getRowTextStyle(data.ficheType,data.status))),
                                     DataCell(Text(
                                         data.ficheType == 0 ? 'Q' : 'N',
                                         style:
-                                            getRowTextStyle(data.ficheType))),
+                                            getRowTextStyle(data.ficheType,data.status))),
                                     DataCell(Text(data.ficheSeries.toString(),
                                         style:
-                                            getRowTextStyle(data.ficheType))),
+                                            getRowTextStyle(data.ficheType,data.status))),
                                     DataCell(Text(data.ficheNumber.toString(),
                                         style:
-                                            getRowTextStyle(data.ficheType))),
+                                            getRowTextStyle(data.ficheType,data.status))),
                                     DataCell(Text(data.ficheTotal.toString(),
                                         style:
-                                            getRowTextStyle(data.ficheType))),
+                                            getRowTextStyle(data.ficheType,data.status))),
                                     DataCell(Text(data.ficheWeight.toString(),
                                         style:
-                                            getRowTextStyle(data.ficheType))),
+                                            getRowTextStyle(data.ficheType,data.status))),
                                     DataCell(Text(
                                         data.complationType.toString(),
                                         style:
-                                            getRowTextStyle(data.ficheType))),
+                                            getRowTextStyle(data.ficheType,data.status))),
                                     DataCell(Text(
                                         data.mikroOrderDate.toString(),
                                         style:
-                                            getRowTextStyle(data.ficheType))),
+                                            getRowTextStyle(data.ficheType,data.status))),
                                     DataCell(Text(
                                         data.mikroFicheDate.toString(),
                                         style:
-                                            getRowTextStyle(data.ficheType))),
+                                            getRowTextStyle(data.ficheType,data.status))),
                                     DataCell(Text(
                                         data.mikroInvoiceDate.toString(),
                                         style:
-                                            getRowTextStyle(data.ficheType))),
+                                            getRowTextStyle(data.ficheType,data.status))),
                                     DataCell(Text(
                                         Utils().getStatusText(data.status),
                                         style:
-                                            getRowTextStyle(data.ficheType))),
+                                            getRowTextStyle(data.ficheType,data.status))),
                                     DataCell(data.status == 3
                                         ? IconButton(
                                             onPressed: () =>
@@ -386,9 +387,9 @@ class _ReportState extends State<Report> {
     ];
   }
 
-  getRowTextStyle(int invoiceType) {
+  getRowTextStyle(int invoiceType,int status) {
     Color color = Colors.black;
-    if (invoiceType == 0) {
+    if (invoiceType == 0 && status!=4) {
       color = Colors.red;
     }
     TextStyle rowTextStyle = TextStyle(color: color);
