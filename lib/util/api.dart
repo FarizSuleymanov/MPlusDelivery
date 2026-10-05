@@ -39,16 +39,16 @@ class API {
       if (context.mounted) Navigator.pushNamed(context, '/login');
     } else if (response.statusCode == 403) {
       if (context.mounted) {
-        ReturnMessages().showSnackBar(
-            context, 'Bu əməliyyat üçün səlahiyyətiniz yoxdur!', 0);
+        ReturnMessages(context).showSnackBar(
+             'Bu əməliyyat üçün səlahiyyətiniz yoxdur!', 0);
       }
     } else if (response.statusCode == 409) {
       if (context.mounted) {
-        ReturnMessages().showSnackBar(context, response.body.toString(), 0);
+        ReturnMessages(context).showSnackBar( response.body.toString(), 0);
       }
     } else if (response.statusCode != 200) {
       if (context.mounted) {
-        ReturnMessages().showSnackBar(context, 'Xəta yarandı!', 0);
+        ReturnMessages(context).showSnackBar( 'Xəta yarandı!', 0);
       }
     }
     return response;

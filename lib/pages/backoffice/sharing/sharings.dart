@@ -117,7 +117,7 @@ class _SharingsState extends State<Sharings> {
             .post_(context, url_, body_, widget.companyData.userToken);
         if (response.statusCode == 200) {
           if (mounted)
-            ReturnMessages().showSnackBar(context, 'Bölgü silindi', 1);
+            ReturnMessages(context).showSnackBar( 'Bölgü silindi', 1);
         }
       }
       getData();

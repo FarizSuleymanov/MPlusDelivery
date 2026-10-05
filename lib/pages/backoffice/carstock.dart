@@ -81,11 +81,11 @@ class _CarStockState extends State<CarStock> {
       bool result =
           await Utils().saveTransfer(context, widget.companyData, body);
       if (result && mounted) {
-        ReturnMessages().showSnackBar(context, 'Sənəd saxlanıldı!', 1);
+        ReturnMessages(context).showSnackBar( 'Sənəd saxlanıldı!', 1);
         refresh();
       } else if (mounted) {
-        ReturnMessages()
-            .showSnackBar(context, 'Xəta baş verdi. Yenidən yoxlayın!', 0);
+        ReturnMessages(context)
+            .showSnackBar( 'Xəta baş verdi. Yenidən yoxlayın!', 0);
       }
       setState(() {
         isLoading = false;

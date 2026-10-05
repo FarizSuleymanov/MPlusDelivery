@@ -122,22 +122,22 @@ class Utils {
     LocationPermission permission;
     serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled && context.mounted) {
-      return ReturnMessages()
-          .showSnackBar(context, 'Location services are disabled.', 0);
+      return ReturnMessages(context)
+          .showSnackBar( 'Location services are disabled.', 0);
     }
 
     permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
       if (permission == LocationPermission.denied && context.mounted) {
-        return ReturnMessages()
-            .showSnackBar(context, 'Location permissions are denied', 0);
+        return ReturnMessages(context)
+            .showSnackBar( 'Location permissions are denied', 0);
       }
     }
 
     if (permission == LocationPermission.deniedForever && context.mounted) {
-      return ReturnMessages().showSnackBar(
-          context,
+      return ReturnMessages(context).showSnackBar(
+
           'Location permissions are permanently denied, we cannot request permissions.',
           0);
     }
@@ -220,6 +220,7 @@ class Utils {
         result = true;
         await ftpConnect.disconnect();
       } catch (e) {
+        ReturnMessages(context).showErrorDialog(e.toString());
         return false;
       }
 

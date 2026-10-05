@@ -82,8 +82,8 @@ class _PermissionsEditState extends State<PermissionsEdit> {
     if (response.statusCode == 200) {
       if (mounted) {
         Navigator.pop(context);
-        ReturnMessages()
-            .showSnackBar(context, 'İstifadəçi yadda saxlanıldı', 1);
+        ReturnMessages(context)
+            .showSnackBar( 'İstifadəçi yadda saxlanıldı', 1);
       }
     }
   }

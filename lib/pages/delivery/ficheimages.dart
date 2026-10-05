@@ -43,11 +43,11 @@ class _FicheImagesState extends State<FicheImages> {
       bool result = await Utils().saveFiche(
           context, widget.companyData, widget.fiche, 3, widget.clientCode);
       if (result && mounted) {
-        ReturnMessages().showSnackBar(context, 'Sənəd təhvil verildi!', 1);
+        ReturnMessages(context).showSnackBar( 'Sənəd təhvil verildi!', 1);
         Navigator.pop(context);
       } else if (mounted) {
-        ReturnMessages()
-            .showSnackBar(context, 'Xəta baş verdi. Yenidən yoxlayın!', 0);
+        ReturnMessages(context)
+            .showSnackBar( 'Xəta baş verdi. Yenidən yoxlayın!', 0);
       }
       setState(() {
         isLoading = false;
@@ -131,8 +131,8 @@ class _FicheImagesState extends State<FicheImages> {
                       if (widget.fiche.pointFicheImages.isNotEmpty) {
                         saveDoc();
                       } else {
-                        ReturnMessages()
-                            .showSnackBar(context, 'Şəkil əlavə edilməyib!', 0);
+                        ReturnMessages(context)
+                            .showSnackBar( 'Şəkil əlavə edilməyib!', 0);
                       }
                     }, Styles.defaultWidgetForeColor),
                   )

@@ -93,8 +93,8 @@ class _BackSettingsState extends State<BackSettings> {
         await API().post_(context, url_, body_, widget.companyData.userToken);
     if (response.statusCode == 200) {
       if (mounted) {
-        ReturnMessages()
-            .showSnackBar(context, 'Nizamlamalar yadda saxlanıldı', 1);
+        ReturnMessages(context)
+            .showSnackBar( 'Nizamlamalar yadda saxlanıldı', 1);
       }
       return true;
     }

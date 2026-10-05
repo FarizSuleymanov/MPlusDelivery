@@ -102,7 +102,7 @@ class _UserEditState extends State<UserEdit> {
     }
 
     if (msg != "") {
-      ReturnMessages().showSnackBar(context, msg, 0);
+      ReturnMessages(context).showSnackBar( msg, 0);
       return false;
     }
     String pass = "";
@@ -131,8 +131,8 @@ class _UserEditState extends State<UserEdit> {
         await API().post_(context, url_, body_, widget.companyData.userToken);
     if (response.statusCode == 200) {
       if (mounted) {
-        ReturnMessages()
-            .showSnackBar(context, 'İstifadəçi yadda saxlanıldı', 1);
+        ReturnMessages(context)
+            .showSnackBar( 'İstifadəçi yadda saxlanıldı', 1);
       }
       result = true;
     }
@@ -148,7 +148,7 @@ class _UserEditState extends State<UserEdit> {
           await API().post_(context, url_, body_, widget.companyData.userToken);
       if (response.statusCode == 200) {
         if (mounted) {
-          ReturnMessages().showSnackBar(context, 'İstifadəçi silindi', 1);
+          ReturnMessages(context).showSnackBar( 'İstifadəçi silindi', 1);
           Navigator.pop(context);
         }
       }
@@ -163,8 +163,8 @@ class _UserEditState extends State<UserEdit> {
           await API().post_(context, url_, body_, widget.companyData.userToken);
       if (response.statusCode == 200) {
         if (mounted) {
-          ReturnMessages()
-              .showSnackBar(context, 'İstifadəçinin vəziyyəti dəyişdirildi', 1);
+          ReturnMessages(context)
+              .showSnackBar( 'İstifadəçinin vəziyyəti dəyişdirildi', 1);
           Navigator.pop(context);
         }
       }

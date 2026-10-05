@@ -141,8 +141,8 @@ class _LoginState extends State<Login> {
       result = "Xəta baş verdi!";
     }
     if (mounted) {
-      ReturnMessages()
-          .showSnackBar(context, result, response.statusCode == 200 ? 1 : 0);
+      ReturnMessages(context)
+          .showSnackBar( result, response.statusCode == 200 ? 1 : 0);
     }
   }
 

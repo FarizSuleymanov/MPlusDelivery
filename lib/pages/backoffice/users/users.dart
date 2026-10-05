@@ -112,8 +112,8 @@ class _UsersState extends State<Users> {
       if (!mounted) return;
       getData(selectedStatusID);
     } else {
-      ReturnMessages()
-          .showSnackBar(context, 'Əvvəlcə kartı aktiv etməlisiniz!', 0);
+      ReturnMessages(context)
+          .showSnackBar( 'Əvvəlcə kartı aktiv etməlisiniz!', 0);
     }
   }
 
@@ -127,7 +127,7 @@ class _UsersState extends State<Users> {
           await API().post_(context, url_, body_, widget.companyData.userToken);
       if (response.statusCode == 200) {
         if (mounted)
-          ReturnMessages().showSnackBar(context, 'İstifadəçi silindi', 1);
+          ReturnMessages(context).showSnackBar( 'İstifadəçi silindi', 1);
       }
     }
     getData(selectedStatusID);
@@ -146,8 +146,8 @@ class _UsersState extends State<Users> {
           await API().post_(context, url_, body_, widget.companyData.userToken);
       if (response.statusCode == 200) {
         if (mounted)
-          ReturnMessages()
-              .showSnackBar(context, 'İstifadəçinin vəziyyəti dəyişdirildi', 1);
+          ReturnMessages(context)
+              .showSnackBar( 'İstifadəçinin vəziyyəti dəyişdirildi', 1);
       }
     }
     getData(selectedStatusID);

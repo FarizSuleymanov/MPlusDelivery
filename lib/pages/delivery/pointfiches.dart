@@ -83,10 +83,10 @@ class _PointFichesState extends State<PointFiches> {
             context, widget.companyData, fiche, 3, widget.point.clientCode);
         if (result && mounted) {
           getPointFiches();
-          ReturnMessages().showSnackBar(context, 'Sənəd təhvil verildi!', 1);
+          ReturnMessages(context).showSnackBar( 'Sənəd təhvil verildi!', 1);
         } else if (mounted) {
-          ReturnMessages()
-              .showSnackBar(context, 'Xəta baş verdi. Yenidən yoxlayın!', 0);
+          ReturnMessages(context)
+              .showSnackBar( 'Xəta baş verdi. Yenidən yoxlayın!', 0);
         }
         setState(() {
           isLoading = false;
@@ -110,10 +110,10 @@ class _PointFichesState extends State<PointFiches> {
           context, widget.companyData, fiche, 4, widget.point.clientCode);
       if (result && mounted) {
         getPointFiches();
-        ReturnMessages().showSnackBar(context, 'Sənəd silindi!', 1);
+        ReturnMessages(context).showSnackBar( 'Sənəd silindi!', 1);
       } else if (mounted) {
-        ReturnMessages()
-            .showSnackBar(context, 'Xəta baş verdi. Yenidən yoxlayın!', 0);
+        ReturnMessages(context)
+            .showSnackBar( 'Xəta baş verdi. Yenidən yoxlayın!', 0);
       }
       setState(() {
         isLoading = false;
@@ -134,10 +134,10 @@ class _PointFichesState extends State<PointFiches> {
           context, widget.companyData, fiche, 5, widget.point.clientCode);
       if (result && mounted) {
         getPointFiches();
-        ReturnMessages().showSnackBar(context, 'Sənəd ötürüldü!', 1);
+        ReturnMessages(context).showSnackBar( 'Sənəd ötürüldü!', 1);
       } else if (mounted) {
-        ReturnMessages()
-            .showSnackBar(context, 'Xəta baş verdi. Yenidən yoxlayın!', 0);
+        ReturnMessages(context)
+            .showSnackBar( 'Xəta baş verdi. Yenidən yoxlayın!', 0);
       }
       setState(() {
         isLoading = false;

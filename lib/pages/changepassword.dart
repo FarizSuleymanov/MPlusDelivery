@@ -35,7 +35,7 @@ class _ChangePasswordState extends State<ChangePassword> {
       message = 'Yeni şifrə və təkrarı bir-birilə uyğun deyil!';
     }
     if (message != '') {
-      ReturnMessages().showSnackBar(context, message, 0);
+      ReturnMessages(context).showSnackBar( message, 0);
     } else {
       changePassword(
           widget.companyData.userUID, txtOldPassword.text, txtNewPassword.text);
@@ -63,11 +63,11 @@ class _ChangePasswordState extends State<ChangePassword> {
       dynamic result = rslt["result"];
       if (result == 0) {
         if (mounted)
-          ReturnMessages().showSnackBar(context, 'Şifrə dəyişdirildi!', 1);
+          ReturnMessages(context).showSnackBar( 'Şifrə dəyişdirildi!', 1);
         if (mounted) Navigator.pop(context);
       } else {
         if (mounted)
-          ReturnMessages().showSnackBar(context, 'Köhnə şifrə doğru deyil!', 0);
+          ReturnMessages(context).showSnackBar( 'Köhnə şifrə doğru deyil!', 0);
       }
     }
   }

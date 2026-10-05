@@ -285,7 +285,7 @@ class ShowAlertDialog {
                 if (deliveredAmount > ficheDetail.amount) {
                   deliveredAmount = ficheDetail.amount;
                   txtAmount.text = deliveredAmount.toString();
-                  ReturnMessages().showSnackBar(context,
+                  ReturnMessages(context).showSnackBar(
                       'Sifariş miqdarından artıq daxil edə bilməzsiniz!', 0);
                 } else {
                   ficheDetail.deliveredAmount = double.parse(txtAmount.text);

@@ -137,8 +137,8 @@ class _LocationsState extends State<Locations> {
       if (pointFirst != point) {
         bool permissionOrderRoute = await checkPermissionOrderRoute();
         if (!permissionOrderRoute) {
-          return ReturnMessages().showSnackBar(
-              context, 'Sıradan kənar gediş üçün səlahiyyətiniz yoxdur!', 0);
+          return ReturnMessages(context).showSnackBar(
+               'Sıradan kənar gediş üçün səlahiyyətiniz yoxdur!', 0);
         }
       }
     }
@@ -149,8 +149,8 @@ class _LocationsState extends State<Locations> {
         .toList();
 
     if (checkStatusOfPointsOnTheWay.isNotEmpty) {
-      return ReturnMessages()
-          .showSnackBar(context, 'Yola başladılan sifariş var!', 0);
+      return ReturnMessages(context)
+          .showSnackBar( 'Yola başladılan sifariş var!', 0);
     }
 
     //CHeck 2
@@ -210,7 +210,7 @@ class _LocationsState extends State<Locations> {
               builder: (context) =>
                   PointFiches(widget.companyData, point, controlAddImages)));
     } else if (mounted) {
-      ReturnMessages().showSnackBar(context, 'Ünvanda deyilsiniz!', 0);
+      ReturnMessages(context).showSnackBar( 'Ünvanda deyilsiniz!', 0);
     }
     setState(() {
       isLoading = false;

@@ -133,7 +133,7 @@ class _SharingEditState extends State<SharingEdit> {
     // }
 
     if (msg != "") {
-      ReturnMessages().showSnackBar(context, msg, 0);
+      ReturnMessages(context).showSnackBar(msg, 0);
       return false;
     }
     int i = 0;
@@ -166,13 +166,13 @@ class _SharingEditState extends State<SharingEdit> {
       dynamic result = rslt["result"];
       if (result == 0) {
         if (mounted) {
-          ReturnMessages().showSnackBar(context, "Yadda saxlanıldı!", 1);
+          ReturnMessages(context).showSnackBar( "Yadda saxlanıldı!", 1);
         }
         return true;
       } else if (result == 1) {
         if (mounted) {
-          ReturnMessages()
-              .showSnackBar(context, "Bu kodla eyni olan kart mövcuddur!", 0);
+          ReturnMessages(context)
+              .showSnackBar( "Bu kodla eyni olan kart mövcuddur!", 0);
         }
         return false;
       }
@@ -191,7 +191,7 @@ class _SharingEditState extends State<SharingEdit> {
           await API().post_(context, url_, body_, widget.companyData.userToken);
       if (response.statusCode == 200) {
         if (mounted) {
-          ReturnMessages().showSnackBar(context, 'Bölgü silindi', 1);
+          ReturnMessages(context).showSnackBar( 'Bölgü silindi', 1);
           Navigator.pop(context);
         }
       }
@@ -309,12 +309,12 @@ class _SharingEditState extends State<SharingEdit> {
         if (result == 1) {
           if (mounted) {
             fiche.status = 0;
-            ReturnMessages().showSnackBar(context, "Vəziyyəti yeniləndi!", 1);
+            ReturnMessages(context).showSnackBar( "Vəziyyəti yeniləndi!", 1);
           }
         } else if (result == 0) {
           if (mounted) {
-            ReturnMessages().showSnackBar(
-                context, "Mikro-da bu sənədin fakturası mövcuddur!", 0);
+            ReturnMessages(context).showSnackBar(
+                 "Mikro-da bu sənədin fakturası mövcuddur!", 0);
           }
         }
       }

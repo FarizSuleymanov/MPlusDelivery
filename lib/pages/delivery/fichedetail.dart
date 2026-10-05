@@ -65,10 +65,10 @@ class _FicheDetailState extends State<FicheDetail> {
             context, widget.companyData, fiche, 3, widget.clientCode);
         if (result && mounted) {
           Navigator.pop(context);
-          ReturnMessages().showSnackBar(context, 'Sənəd təhvil verildi!', 1);
+          ReturnMessages(context).showSnackBar( 'Sənəd təhvil verildi!', 1);
         } else if (mounted) {
-          ReturnMessages()
-              .showSnackBar(context, 'Xəta baş verdi. Yenidən yoxlayın!', 0);
+          ReturnMessages(context)
+              .showSnackBar( 'Xəta baş verdi. Yenidən yoxlayın!', 0);
         }
         setState(() {
           isLoading = false;

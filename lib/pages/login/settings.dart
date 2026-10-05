@@ -19,7 +19,7 @@ class _SettingsState extends State<Settings> {
     await prefs.setString('server', txtServerLink.text);
     if (mounted) {
       Navigator.pushNamed(context, '/login');
-      ReturnMessages().showSnackBar(context, 'Yadda saxlanıldı', 1);
+      ReturnMessages(context).showSnackBar( 'Yadda saxlanıldı', 1);
     }
   }
 
