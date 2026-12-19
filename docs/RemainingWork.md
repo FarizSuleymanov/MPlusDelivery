@@ -1,0 +1,33 @@
+# Remaining Work (after dbor was finished, 2026-12-19)
+
+dbor (React BackOffice, `D:\MyProjects\ReactCore\MPlusDeliveryBackofficeReact`) is finished: phases 1-3, branding, deployed on IIS.
+dbor is served by dapi from `wwwroot` (same origin as `/api`); build with `publish.cmd`, copy `publish\wwwroot` into the dapi site.
+DB changes: run `docs/sql/00_full_upgrade.sql` on any server with the old version before deploying the new dapi/dbor.
+
+## 1. Manual verification (not covered by automated/browser tests)
+- Real-mouse drag and drop in the sharing edit page (compact drag preview was added, untested by hand).
+- Restore a status-3 line, stale `rowVersion` (409) flow, real stock transfer submit from the UI.
+- Edit user, reset password, status toggle, permission dialog save, settings save, change-password flow in the UI.
+- Excel export download, gallery with real images (FTP was unreachable from the dev machine), dark mode on every page, en/ru texts.
+- Calendar icon in the new `DateInput`, Sharing pages date fields.
+
+## 2. Backend / database
+- `sp_getCarStock` uses the ERP scalar function `fn_DepodakiMiktar` for every item (2444 items); measure and optimize if slow.
+- Other legacy stored procedures/endpoints (deferred by the user): `GetUnsharedFiches` string-built SQL (injection risk), FTP password exposed to drivers, legacy `Tokens/GetToken`.
+- Move the JWT key out of `appsettings` (env `JWT__Key`) and rotate it (it was printed once in a chat). The DB password stays in `appsettings` by user decision.
+- Set `Cors:AllowedOrigins` on the server if cross-origin access is ever needed; set `ForwardedHeaders:Enabled=true` only if dapi sits behind a proxy.
+- Dev connection string in dapi `appsettings.json` uses `Server=.`; production uses its own server (the committed file keeps the original value).
+
+## 3. Mobile app (dapp)
+- Migrate the mobile app to the new login `api/v1/Auth/*` (refresh token flow), then retire `Tokens/GetToken`.
+- Replace the app logo/icon with the M+ logo (same as dbor `public/logo.png`).
+
+## 4. Cleanup
+- Test accounts in the DB: `dbor_test` (Logistics) and `dbor_admin` (Administrator); remove them or change their passwords (cleanup SQL is in the header of the local test scripts; show to the user before running).
+- Test ERP document `MPP/6016` (item 427660, 1 unit, warehouse 205 -> 1) created by a transfer test; Mikro DB is a test DB.
+- Remove the Flutter web backoffice from dapp as the LAST step, only after dbor is fully tested by the user.
+
+## 5. Ideas / polish
+- Make the driver/car list sticky in the sharing edit page for long lists.
+- Bundle size / route-level code splitting (not done on purpose), trim leftover template CSS.
+- ERP abstraction for another customer (Logo): replace the body of `sp_ErpGetWarehouses` and the Mikro-specific SQL in transfer/report procedures.

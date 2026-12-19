@@ -5,4 +5,7 @@ Keep this file as an index only. Put details in the sub-files below; split furth
 - [memory/projects.md](memory/projects.md) - project map (dapp, dapi, dbor), paths and roles
 - [memory/rules.md](memory/rules.md) - working rules and user preferences
 - [memory/database.md](memory/database.md) - MS SQL notes (schema findings, to be filled after analysis)
+- [memory/write-endpoints.md](memory/write-endpoints.md) - phase 3 findings: legacy write endpoints, risks, missing guards
 - [memory/decisions.md](memory/decisions.md) - agreed decisions and open questions
+- [RemainingWork.md](RemainingWork.md) - open tasks after dbor was finished (continue from there)
+- [sql/00_full_upgrade.sql](sql/00_full_upgrade.sql) - ONE idempotent DB upgrade script (old server -> current version)

@@ -15,7 +15,9 @@
 3. **Language**: talk to the user in **Azerbaijani**. Write all `.md` files in **English**.
 4. **Discuss before acting**: on every prompt, first analyze precisely, then tell the user what you understood and ask open questions. Start work only after getting full answers. Never invent facts or guess about things you do not understand; discuss them first.
 5. **Database**: the MS SQL connection is in dapi `appsettings`. Connect and analyze the database when needed.
-6. **SQL scripts**: never execute directly. Show the script to the user first and run it only after an explicit OK.
+6. **SQL scripts**: read-only `SELECT` queries (including `INFORMATION_SCHEMA`/system catalog reads) for analysis may be run freely without showing them first. Any script that changes data or schema (INSERT, UPDATE, DELETE, DDL, EXEC of procedures that modify data) must never be executed directly: show it to the user first and run it only after an explicit OK.
 7. **Markdown files location**: keep all `.md` files in the dapp project folder. Except `CLAUDE.md` (project root), all other `.md` files go under `docs/`.
 8. **Memory**: `docs/memory.md` is the index only. Details are split into small files under `docs/memory/` so no file grows large. Record needed information there and keep files short.
 9. **Plans**: `docs/PlanFordbor.md` is reserved for the dbor (React BackOffice) plan. Leave it empty until the analysis is done and the plan is agreed with the user.
+10. **Database upgrade script**: `docs/sql/00_full_upgrade.sql` contains ALL database changes made for dbor/dapi v1 in one idempotent script (new columns, tables, indexes, trigger, procedures). Running it on a server with the old version brings the DB to the current version. Every new schema/procedure change must also be added there (keep it idempotent). The numbered files `01`-`06` are the individual history; `02_test_user.sql` and `05_test_admin.sql` are local test helpers and are not committed.
+11. **Status**: dbor (React BackOffice) is finished and deployed. Open tasks live in `docs/RemainingWork.md`.
