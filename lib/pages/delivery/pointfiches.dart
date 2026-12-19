@@ -1,23 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
-import 'package:http/http.dart';
-import 'package:mplusdelivery/model/userparams.dart';
 import 'package:mplusdelivery/pages/delivery/fichedetail.dart';
 import 'package:mplusdelivery/pages/delivery/ficheimages.dart';
+import '../../core/services.dart';
 import '../../dialog/alertdialog.dart';
 import '../../model/fiche.dart';
 import '../../model/points.dart';
 import '../../theme/styles.dart';
-import '../../util/api.dart';
+import '../../util/api_errors.dart';
 import '../../util/returnmessages.dart';
 import '../../util/utils.dart';
 import '../../widgets/widgets.dart';
 
+/// Fiches of one client. Pops with `true` when the screen closed because no fiche is left
+/// (so the delivery lists must be reloaded), `false` when it closed because loading failed.
 class PointFiches extends StatefulWidget {
-  const PointFiches(this.companyData, this.point, this.controlAddImages,
-      {super.key});
+  const PointFiches(this.point, this.controlAddImages, {super.key});
 
-  final CompanyData companyData;
   final Point point;
   final bool controlAddImages;
 
@@ -31,25 +30,26 @@ class _PointFichesState extends State<PointFiches> {
   String loadingLabel = 'Yenilənilir...';
 
   Future<void> getPointFiches() async {
+    if (!mounted) return;
     setState(() {
       isLoading = true;
     });
 
-    Map body = {"clientCode": widget.point.clientCode};
-
-    String url_ =
-        "${widget.companyData.serverName}LocationPoints/GetPointFiches";
-
-    if (mounted) {
-      Response response =
-          await API().post_(context, url_, body, widget.companyData.userToken);
-      if (response.statusCode == 200) {
-        listFiches = ficheFromJson(response.body);
-      }
+    var failed = false;
+    try {
+      final json = await Services.api.post(
+          'LocationPoints/GetPointFiches', {'clientCode': widget.point.clientCode});
+      final fiches = ficheFromJson(json);
+      if (!mounted) return;
+      listFiches = fiches;
+    } catch (e) {
+      failed = true;
+      if (!mounted) return;
+      reportError(context, e);
     }
-    if (listFiches.isEmpty && mounted) {
-      Navigator.pushNamed(context, '/delivery');
-      dispose();
+    if (listFiches.isEmpty) {
+      // Nothing left to deliver here: back to the delivery list.
+      Navigator.pop(context, !failed);
       return;
     }
     setState(() {
@@ -57,107 +57,84 @@ class _PointFichesState extends State<PointFiches> {
     });
   }
 
-  setFichePictures(Fiche fiche) async {
+  Future<void> setFichePictures(Fiche fiche) async {
     await Navigator.push(
         context,
         MaterialPageRoute(
-            builder: (context) => FicheImages(
-                widget.companyData, fiche, widget.point.clientCode)));
-    if (mounted) {
-      getPointFiches();
-    }
+            builder: (context) =>
+                FicheImages(fiche, widget.point.clientCode)));
+    await getPointFiches();
   }
 
-  allDone(Fiche fiche) {
+  /// Saves [fiche] with [status] and reloads the list. [prepare] mutates the fiche first.
+  Future<void> _saveAndReload(Fiche fiche, int status, String label,
+      String successText, void Function() prepare) async {
     setState(() {
       isLoading = true;
-      loadingLabel = 'Təhvil verilir...';
+      loadingLabel = label;
     });
+    prepare();
+    final result = await Utils()
+        .saveFiche(context, fiche, status, widget.point.clientCode);
+    if (!mounted) return;
+    if (result) {
+      ReturnMessages(context).showSnackBar(successText, 1);
+      await getPointFiches();
+    } else {
+      ReturnMessages(context)
+          .showSnackBar('Xəta baş verdi. Yenidən yoxlayın!', 0);
+    }
+    if (!mounted) return;
+    setState(() {
+      // Stay on the loading screen only if the screen is about to close.
+      isLoading = result && listFiches.isEmpty;
+      loadingLabel = 'Yenilənilir...';
+    });
+  }
+
+  void allDone(Fiche fiche) {
     if (widget.controlAddImages) {
       setFichePictures(fiche);
     } else {
       ShowAlertDialog().showYesNoDialog(
           context, 'Xəbərdarlıq', 'Bu sənədin təhvil verilməsinə əminsinizmi?',
-          () async {
-        bool result = await Utils().saveFiche(
-            context, widget.companyData, fiche, 3, widget.point.clientCode);
-        if (result && mounted) {
-          getPointFiches();
-          ReturnMessages(context).showSnackBar( 'Sənəd təhvil verildi!', 1);
-        } else if (mounted) {
-          ReturnMessages(context)
-              .showSnackBar( 'Xəta baş verdi. Yenidən yoxlayın!', 0);
-        }
-        setState(() {
-          isLoading = false;
-          loadingLabel = 'Yenilənilir...';
-        });
-      });
+          () => _saveAndReload(
+              fiche, 3, 'Təhvil verilir...', 'Sənəd təhvil verildi!', () {}));
     }
   }
 
-  deleteFiche(Fiche fiche) {
+  void deleteFiche(Fiche fiche) {
     ShowAlertDialog().showYesNoDialog(
-        context, 'Xəbərdarlıq', 'Bu sənədi silmək istədiyinizə əminsinizmi?',
-        () async {
-      setState(() {
-        isLoading = true;
-        loadingLabel = 'Silinir...';
-      });
-      fiche.pointFicheDetails.map((e) => e.deliveredAmount = 0).toList();
-
-      bool result = await Utils().saveFiche(
-          context, widget.companyData, fiche, 4, widget.point.clientCode);
-      if (result && mounted) {
-        getPointFiches();
-        ReturnMessages(context).showSnackBar( 'Sənəd silindi!', 1);
-      } else if (mounted) {
-        ReturnMessages(context)
-            .showSnackBar( 'Xəta baş verdi. Yenidən yoxlayın!', 0);
-      }
-      setState(() {
-        isLoading = false;
-        loadingLabel = 'Yenilənilir...';
-      });
-    });
+        context,
+        'Xəbərdarlıq',
+        'Bu sənədi silmək istədiyinizə əminsinizmi?',
+        () => _saveAndReload(fiche, 4, 'Silinir...', 'Sənəd silindi!', () {
+              for (final e in fiche.pointFicheDetails) {
+                e.deliveredAmount = 0;
+              }
+            }));
   }
 
-  passToNexDayFiche(Fiche fiche) {
-    ShowAlertDialog().showYesNoDialog(context, 'Xəbərdarlıq',
-        'Bu sənədi növbəti günə ötürmək istədiyinizə əminsinizmi?', () async {
-      setState(() {
-        isLoading = true;
-        loadingLabel = 'Ötürülür...';
-      });
-      fiche.pointFicheDetails = [];
-      bool result = await Utils().saveFiche(
-          context, widget.companyData, fiche, 5, widget.point.clientCode);
-      if (result && mounted) {
-        getPointFiches();
-        ReturnMessages(context).showSnackBar( 'Sənəd ötürüldü!', 1);
-      } else if (mounted) {
-        ReturnMessages(context)
-            .showSnackBar( 'Xəta baş verdi. Yenidən yoxlayın!', 0);
-      }
-      setState(() {
-        isLoading = false;
-        loadingLabel = 'Yenilənilir...';
-      });
-    });
+  void passToNexDayFiche(Fiche fiche) {
+    ShowAlertDialog().showYesNoDialog(
+        context,
+        'Xəbərdarlıq',
+        'Bu sənədi növbəti günə ötürmək istədiyinizə əminsinizmi?',
+        () => _saveAndReload(fiche, 5, 'Ötürülür...', 'Sənəd ötürüldü!', () {
+              fiche.pointFicheDetails = [];
+            }));
   }
 
-  openFicheDetails(Fiche fiche, bool readOnly) async {
+  Future<void> openFicheDetails(Fiche fiche, bool readOnly) async {
     setState(() {
       isLoading = true;
     });
     await Navigator.push(
         context,
         MaterialPageRoute(
-            builder: (context) => FicheDetail(widget.companyData, fiche,
-                readOnly, widget.controlAddImages, widget.point.clientCode)));
-    if (mounted) {
-      getPointFiches();
-    }
+            builder: (context) => FicheDetail(fiche, readOnly,
+                widget.controlAddImages, widget.point.clientCode)));
+    await getPointFiches();
   }
 
   @override

@@ -31,3 +31,8 @@ DB changes: run `docs/sql/00_full_upgrade.sql` on any server with the old versio
 - Make the driver/car list sticky in the sharing edit page for long lists.
 - Bundle size / route-level code splitting (not done on purpose), trim leftover template CSS.
 - ERP abstraction for another customer (Logo): replace the body of `sp_ErpGetWarehouses` and the Mikro-specific SQL in transfer/report procedures.
+
+## 6. dapp mobile cleanup (2026-12-19) - see PlanFordapp.md
+Done: new login (api/v1/Auth/mobile/*), ApiClient/AuthService layer, backoffice/web/windows removed, bug fixes, 50 automated tests, release APK builds.
+Open: Android device test (docs/DeviceTestChecklist.md); deploy dapi (mobile endpoints) BEFORE distributing the new APK; legacy Tokens/GetToken + GetLicToken REMOVED from dapi (2026-12-19, user decision; old app versions stop working; legacy `Users/ChangePassword` still exists); test driver `drv_it_test` (in DB) must be removed; login rate limit raised to 60/min/IP; Android allows cleartext http (server is http for now).
+- 2026-12-19 device test (Android, real phone, published dapi): login OK (user confirmed). The remaining checklist items (docs/DeviceTestChecklist.md) will be tested by the user later; recorded as OK for now. Still open: remove test driver `drv_it_test`, commit dapp + dapi changes.

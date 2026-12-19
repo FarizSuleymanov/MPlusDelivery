@@ -1,15 +1,16 @@
 import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
-import 'package:mplusdelivery/pages/backoffice/backoffice.dart';
+import 'package:mplusdelivery/core/services.dart';
 import 'package:mplusdelivery/pages/delivery/delivery.dart';
-import 'package:mplusdelivery/pages/login/Settings.dart';
 import 'package:mplusdelivery/pages/login/login.dart';
-import 'package:mplusdelivery/pages/login/loginnew.dart';
-import 'package:mplusdelivery/pages/login/register.dart';
+import 'package:mplusdelivery/pages/login/settings.dart';
 import 'package:mplusdelivery/theme/styles.dart';
 
-void main() async {
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  Services.init();
   runApp(MaterialApp(
+    navigatorKey: Services.navigatorKey,
     scrollBehavior: MyCustomScrollBehavior(),
     theme: ThemeData(
         appBarTheme: AppBarTheme(
@@ -33,11 +34,8 @@ void main() async {
     initialRoute: '/login',
     routes: {
       '/login': (context) => const Login(),
-      '/register': (context) => const Register(),
       '/delivery': (context) => const Delivery(),
-      '/backoffice': (context) => const BackOffice(),
       '/settings': (context) => const Settings(),
-      '/loginnew': (context) => const LoginNew(),
     },
   ));
 }

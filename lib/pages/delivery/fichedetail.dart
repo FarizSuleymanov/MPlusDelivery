@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
-import 'package:mplusdelivery/model/userparams.dart';
 import '../../dialog/alertdialog.dart';
 import '../../model/fiche.dart';
 import '../../theme/styles.dart';
@@ -10,11 +9,10 @@ import '../../widgets/widgets.dart';
 import 'ficheimages.dart';
 
 class FicheDetail extends StatefulWidget {
-  const FicheDetail(this.companyData, this.fiche, this.readOnly,
-      this.controlAddImages, this.clientCode,
+  const FicheDetail(this.fiche, this.readOnly, this.controlAddImages,
+      this.clientCode,
       {super.key});
 
-  final CompanyData companyData;
   final Fiche fiche;
   final bool readOnly;
   final bool controlAddImages;
@@ -28,29 +26,29 @@ class _FicheDetailState extends State<FicheDetail> {
   bool isLoading = false;
   String loadingLabel = 'Yenilənilir...';
 
-  setAmount(PointFicheDetail ficheDetail, int index, int type) async {
+  Future<void> setAmount(PointFicheDetail ficheDetail, int index, int type) async {
     if (type == 0) {
       await ShowAlertDialog().showInputItemAmountDialog(context, ficheDetail);
     } else {
       ficheDetail.deliveredAmount = 0;
     }
+    if (!mounted) return;
     setState(() {
       widget.fiche.pointFicheDetails[index] = ficheDetail;
     });
   }
 
-  setFichePictures(Fiche fiche) async {
+  Future<void> setFichePictures(Fiche fiche) async {
     await Navigator.push(
         context,
         MaterialPageRoute(
-            builder: (context) =>
-                FicheImages(widget.companyData, fiche, widget.clientCode)));
+            builder: (context) => FicheImages(fiche, widget.clientCode)));
     if (mounted) {
       Navigator.pop(context);
     }
   }
 
-  allDone(Fiche fiche) {
+  void allDone(Fiche fiche) {
     if (widget.controlAddImages) {
       setFichePictures(fiche);
     } else {
@@ -61,15 +59,16 @@ class _FicheDetailState extends State<FicheDetail> {
           isLoading = true;
           loadingLabel = 'Təhvil verilir...';
         });
-        bool result = await Utils().saveFiche(
-            context, widget.companyData, fiche, 3, widget.clientCode);
-        if (result && mounted) {
+        final result = await Utils()
+            .saveFiche(context, fiche, 3, widget.clientCode);
+        if (!mounted) return;
+        if (result) {
           Navigator.pop(context);
-          ReturnMessages(context).showSnackBar( 'Sənəd təhvil verildi!', 1);
-        } else if (mounted) {
-          ReturnMessages(context)
-              .showSnackBar( 'Xəta baş verdi. Yenidən yoxlayın!', 0);
+          ReturnMessages(context).showSnackBar('Sənəd təhvil verildi!', 1);
+          return;
         }
+        ReturnMessages(context)
+            .showSnackBar('Xəta baş verdi. Yenidən yoxlayın!', 0);
         setState(() {
           isLoading = false;
           loadingLabel = 'Yenilənilir...';

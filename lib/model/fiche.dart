@@ -1,11 +1,9 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
-List<Fiche> ficheFromJson(String str) =>
-    List<Fiche>.from(json.decode(str).map((x) => Fiche.fromJson(x)));
-
-String ficheToJson(List<Fiche> data) =>
-    json.encode(List<dynamic>.from(data.map((x) => x.toJson())));
+/// Builds the fiche list from the already-decoded JSON array (null/non-list gives an empty list).
+List<Fiche> ficheFromJson(dynamic json) => json is List
+    ? List<Fiche>.from(json.map((x) => Fiche.fromJson(x as Map<String, dynamic>)))
+    : <Fiche>[];
 
 class Fiche {
   int ficheType;
@@ -32,7 +30,7 @@ class Fiche {
         sharingLineGuid: json["sharingLineGuid"],
         series: json["series"],
         number: json["number"],
-        total: json["total"]?.toDouble(),
+        total: (json["total"] as num?)?.toDouble() ?? 0,
         hasPassedFiche: json["hasPassedFiche"],
         pointFicheDetails: List<PointFicheDetail>.from(
             json["pointFicheDetails"].map((x) => PointFicheDetail.fromJson(x))),
@@ -75,10 +73,10 @@ class PointFicheDetail {
         lineNo: json["lineNo"],
         itemCode: json["itemCode"],
         itemName: json["itemName"],
-        amount: json["amount"]?.toDouble(),
-        deliveredAmount: json["deliveredAmount"]?.toDouble(),
+        amount: (json["amount"] as num?)?.toDouble() ?? 0,
+        deliveredAmount: (json["deliveredAmount"] as num?)?.toDouble() ?? 0,
         unit: json["unit"],
-        lineTotal: json["lineTotal"]?.toDouble(),
+        lineTotal: (json["lineTotal"] as num?)?.toDouble() ?? 0,
         orderRecNo: json["orderRecNo"],
       );
 

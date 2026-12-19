@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mplusdelivery/theme/styles.dart';
@@ -5,14 +6,12 @@ import 'package:mplusdelivery/util/returnmessages.dart';
 import 'package:mplusdelivery/util/utils.dart';
 import '../../dialog/alertdialog.dart';
 import '../../model/fiche.dart';
-import '../../model/userparams.dart';
+import '../../util/api_errors.dart';
 import '../../widgets/widgets.dart';
-import 'dart:typed_data';
 
 class FicheImages extends StatefulWidget {
-  const FicheImages(this.companyData, this.fiche, this.clientCode, {super.key});
+  const FicheImages(this.fiche, this.clientCode, {super.key});
 
-  final CompanyData companyData;
   final Fiche fiche;
   final String clientCode;
 
@@ -22,33 +21,51 @@ class FicheImages extends StatefulWidget {
 
 class _FicheImagesState extends State<FicheImages> {
   bool isLoading = false;
+  final ImagePicker _picker = ImagePicker();
 
-  getPictureFromCamera() async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? photo = await picker.pickImage(source: ImageSource.camera);
-    Uint8List? imagebytes =
-        await Utils().compressImage(photo!.path, quality: 60);
-    setState(() {
-      widget.fiche.pointFicheImages.add(imagebytes!);
+  Future<void> getPictureFromCamera() async {
+    try {
+      final XFile? photo = await _picker.pickImage(source: ImageSource.camera);
+      if (photo == null) return; // cancelled
+      final imagebytes = await Utils().compressImage(photo.path, quality: 60);
+      _deleteQuietly(photo.path);
+      if (!mounted) return;
+      if (imagebytes == null) {
+        ReturnMessages(context).showSnackBar('Şəkil oxunmadı!', 0);
+        return;
+      }
+      setState(() {
+        widget.fiche.pointFicheImages.add(imagebytes);
+      });
+    } catch (e) {
+      reportError(context, e);
+    }
+  }
+
+  void _deleteQuietly(String path) {
+    File(path).delete().catchError((Object e) {
+      debugPrint('Temp photo delete failed: $e');
+      return File(path);
     });
   }
 
-  saveDoc() async {
-    ShowAlertDialog().showYesNoDialog(
+  Future<void> saveDoc() async {
+    await ShowAlertDialog().showYesNoDialog(
         context, 'Xəbərdarlıq', 'Bu sənəd təhvil verilməsinə əminsinizmi?',
         () async {
       setState(() {
         isLoading = true;
       });
-      bool result = await Utils().saveFiche(
-          context, widget.companyData, widget.fiche, 3, widget.clientCode);
-      if (result && mounted) {
-        ReturnMessages(context).showSnackBar( 'Sənəd təhvil verildi!', 1);
+      final result = await Utils()
+          .saveFiche(context, widget.fiche, 3, widget.clientCode);
+      if (!mounted) return;
+      if (result) {
+        ReturnMessages(context).showSnackBar('Sənəd təhvil verildi!', 1);
         Navigator.pop(context);
-      } else if (mounted) {
-        ReturnMessages(context)
-            .showSnackBar( 'Xəta baş verdi. Yenidən yoxlayın!', 0);
+        return;
       }
+      ReturnMessages(context)
+          .showSnackBar('Xəta baş verdi. Yenidən yoxlayın!', 0);
       setState(() {
         isLoading = false;
       });
@@ -116,7 +133,9 @@ class _FicheImagesState extends State<FicheImages> {
                                   child: Padding(
                                     padding: const EdgeInsets.all(15.0),
                                     child: Image.memory(
-                                        widget.fiche.pointFicheImages[index]),
+                                        widget.fiche.pointFicheImages[index],
+                                        cacheWidth: 800,
+                                        gaplessPlayback: true),
                                   ));
                             },
                             separatorBuilder:
@@ -132,7 +151,7 @@ class _FicheImagesState extends State<FicheImages> {
                         saveDoc();
                       } else {
                         ReturnMessages(context)
-                            .showSnackBar( 'Şəkil əlavə edilməyib!', 0);
+                            .showSnackBar('Şəkil əlavə edilməyib!', 0);
                       }
                     }, Styles.defaultWidgetForeColor),
                   )

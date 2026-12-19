@@ -1,10 +1,7 @@
-import 'dart:convert';
-
-List<Point> pointsFromJson(String str) =>
-    List<Point>.from(json.decode(str).map((x) => Point.fromJson(x)));
-
-String pointsToJson(List<Point> data) =>
-    json.encode(List<dynamic>.from(data.map((x) => x.toJson())));
+/// Builds the point list from the already-decoded JSON array (null/non-list gives an empty list).
+List<Point> pointsFromJson(dynamic json) => json is List
+    ? List<Point>.from(json.map((x) => Point.fromJson(x as Map<String, dynamic>)))
+    : <Point>[];
 
 class Point {
   String sharingHeaderGuid;
@@ -30,8 +27,8 @@ class Point {
         sharingHeaderGuid: json["sharingHeaderGuid"],
         clientCode: json["clientCode"],
         clientName: json["clientName"],
-        clientLatitude: json["clientLatitude"].toDouble(),
-        clientLongitude: json["clientLongitude"].toDouble(),
+        clientLatitude: (json["clientLatitude"] as num).toDouble(),
+        clientLongitude: (json["clientLongitude"] as num).toDouble(),
         status: json["status"],
         distance: json["distance"],
         hasPassedFiche: json["hasPassedFiche"],

@@ -1,16 +1,12 @@
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
-import 'package:http/http.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
-import '../../model/userparams.dart';
-import '../../util/api.dart';
+import '../../core/services.dart';
+import '../../util/api_errors.dart';
+import '../../util/delivery_refresh.dart';
 import '../../widgets/widgets.dart';
 
 class Home extends StatefulWidget {
-  const Home(this.companyData, {super.key});
-
-  final CompanyData companyData;
+  const Home({super.key});
 
   @override
   State<Home> createState() => _HomeState();
@@ -21,30 +17,38 @@ class _HomeState extends State<Home> {
   List<ChartData> listChartData = [];
 
   Future<void> getOrderReport() async {
-    String url_ =
-        "${widget.companyData.serverName}LocationPoints/GetOrderReport";
-
-    if (mounted) {
-      Response response =
-          await API().post_(context, url_, {}, widget.companyData.userToken);
-      if (response.statusCode == 200) {
-        List listReport = jsonDecode(response.body) as List;
-        listReport.map((e) {
-          ChartData chartData = ChartData(e['name'], e['order']);
-          listChartData.add(chartData);
-        }).toList();
+    try {
+      final json = await Services.api.post('LocationPoints/GetOrderReport', {});
+      final data = <ChartData>[];
+      if (json is List) {
+        for (final e in json) {
+          data.add(ChartData(e['name'] as String, (e['order'] as num).toInt()));
+        }
       }
+      if (!mounted) return;
+      listChartData = data;
+    } catch (e) {
+      reportError(context, e);
     }
+    if (!mounted) return;
     setState(() {
       isLoading = false;
     });
   }
 
+  void _onRefresh() => getOrderReport();
+
   @override
   void initState() {
-    // TODO: implement initState
     super.initState();
+    DeliveryRefresh.tick.addListener(_onRefresh);
     getOrderReport();
+  }
+
+  @override
+  void dispose() {
+    DeliveryRefresh.tick.removeListener(_onRefresh);
+    super.dispose();
   }
 
   @override

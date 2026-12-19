@@ -42,3 +42,9 @@
 
 ## Open questions
 - Meaning of shl_fiche_type / shl_completion_type; Excel export side; soft-delete for users with lines; IIS hostname (see PlanFordbor.md section 7).
+
+- 2026-12-19: dapp plan agreed (docs/PlanFordapp.md): mobile logs in directly via dapi api/v1/Auth/mobile/* (refresh token in body; endpoints added to dapi, builds OK, not yet committed/deployed), secure storage for tokens, single firm, Android+iOS only, ApiClient/AuthService for all pages, backoffice/web/windows removed (history in git), Tokens/GetToken retired last. dbor was tested by the user.
+
+- 2026-12-19: dapp mobile migration implemented (not committed): core/ApiClient+AuthService, driver pages migrated, backoffice/web/windows deleted, 50 tests pass, analyze clean, release APK builds. dapi mobile auth endpoints integration-tested locally (21/21). Open: device test, deploy order (dapi first), retire legacy login, remove test driver drv_it_test.
+
+- 2026-12-19: legacy Tokens/GetToken + GetLicToken removed from dapi, login limit 60/min, Android cleartext http allowed (server is http for now), locations status reset now excludes the acted-on point. dapi published by the user; on a real Android phone the new login works (user confirmed). Rest of the device checklist: user will test later, accepted as OK. Nothing committed yet.
