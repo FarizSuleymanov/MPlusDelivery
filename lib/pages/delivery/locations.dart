@@ -216,11 +216,17 @@ class _LocationsState extends State<Locations> {
   }
 
   Future<bool> updatePointStatusAPI(Point point, int status) async {
+    final pos = await Utils().getCurrentLocation(context,
+        accuracyMeters: gpsAccurancy,
+        silent: true,
+        timeout: const Duration(seconds: 8));
     try {
       await Services.api.post('LocationPoints/UpdatePointStatus', {
         'sharingHeaderGuid': point.sharingHeaderGuid,
         'clientCode': point.clientCode,
         'status': status,
+        if (pos != null) 'latitude': pos.latitude,
+        if (pos != null) 'longitude': pos.longitude,
       });
       return true;
     } catch (e) {

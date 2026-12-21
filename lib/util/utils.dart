@@ -19,9 +19,13 @@ class Utils {
   /// Current GPS position, or null (with a snackbar) when location is unavailable.
   /// [accuracyMeters] is the GPSAccuracy setting; it selects the requested GPS accuracy.
   Future<Position?> getCurrentLocation(BuildContext context,
-      {int accuracyMeters = 50}) async {
+      {int accuracyMeters = 50,
+      bool silent = false,
+      Duration timeout = const Duration(seconds: 20)}) async {
     void fail(String text) {
-      if (context.mounted) ReturnMessages(context).showSnackBar(text, 0);
+      if (!silent && context.mounted) {
+        ReturnMessages(context).showSnackBar(text, 0);
+      }
     }
 
     try {
@@ -47,7 +51,7 @@ class Utils {
       return await Geolocator.getCurrentPosition(
           locationSettings: LocationSettings(
         accuracy: accuracyForMeters(accuracyMeters),
-        timeLimit: const Duration(seconds: 20),
+        timeLimit: timeout,
       ));
     } on TimeoutException {
       fail('GPS məlumatı alına bilmədi!');
@@ -131,11 +135,17 @@ class Utils {
     }
     if (!context.mounted) return false;
 
+    final pos = await getCurrentLocation(context,
+        silent: true, timeout: const Duration(seconds: 8));
+    if (!context.mounted) return false;
+
     // Images are not part of the JSON (Fiche.toJson skips them).
     final body = <String, dynamic>{
       'fiche': fiche,
       'sharingStatus': sharingStatus,
       'clientCode': clientCode,
+      if (pos != null) 'latitude': pos.latitude,
+      if (pos != null) 'longitude': pos.longitude,
     };
     try {
       await Services.api.post('LocationPoints/SaveFiche', body);

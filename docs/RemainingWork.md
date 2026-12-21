@@ -36,3 +36,5 @@ DB changes: run `docs/sql/00_full_upgrade.sql` on any server with the old versio
 Done: new login (api/v1/Auth/mobile/*), ApiClient/AuthService layer, backoffice/web/windows removed, bug fixes, 50 automated tests, release APK builds.
 Open: Android device test (docs/DeviceTestChecklist.md); deploy dapi (mobile endpoints) BEFORE distributing the new APK; legacy Tokens/GetToken + GetLicToken REMOVED from dapi (2026-12-19, user decision; old app versions stop working; legacy `Users/ChangePassword` still exists); test driver `drv_it_test` (in DB) must be removed; login rate limit raised to 60/min/IP; Android allows cleartext http (server is http for now).
 - 2026-12-19 device test (Android, real phone, published dapi): login OK (user confirmed). The remaining checklist items (docs/DeviceTestChecklist.md) will be tested by the user later; recorded as OK for now. Still open: remove test driver `drv_it_test`, commit dapp + dapi changes.
+
+- [x] Map screen (dbor `/map`) + DriverLocations: code done, DB script `sql/08_driver_locations.sql` must be run and tested on a real device/server.

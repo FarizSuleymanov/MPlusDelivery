@@ -29,3 +29,8 @@ usr_pass = unsalted SHA-1 hex (40 chars) computed on the Flutter client; DB/proc
 - Param type mismatches in procs (nvarchar(50) vs column 100, varchar vs nvarchar for client code).
 - shl_status values 0..5 undocumented (3 and 5 most common); confirm meanings from Flutter/utils.
 - Extra nullable columns on Users and a new RefreshTokens table would not break existing procs.
+
+## DriverLocations (map feature)
+- `dbo.DriverLocations` (loc_user_guid, loc_header_guid, loc_client_code, loc_status, loc_latitude, loc_longitude, loc_date). Script: `sql/08_driver_locations.sql` (also section 6 of `00_full_upgrade.sql`). NOT yet executed on any DB - run it before using the map.
+- Written by dapi `UpdatePointStatus` / `SaveFiche` (best effort, ignored if lat/lng missing or table absent). dapp sends `latitude`/`longitude` on status change (no background GPS).
+- Read by `GET api/v1/driver-locations/latest?hours=24` and `.../track?driverGuid&date`; dbor page `/map` (leaflet + OpenStreetMap).
