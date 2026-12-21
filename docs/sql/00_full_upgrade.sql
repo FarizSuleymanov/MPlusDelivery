@@ -202,5 +202,17 @@ GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_DriverLocations_date' AND object_id = OBJECT_ID('dbo.DriverLocations'))
     CREATE INDEX IX_DriverLocations_date ON dbo.DriverLocations(loc_date) INCLUDE (loc_user_guid);
 GO
+PRINT '== 7. UserWorkplaces + driver capacity ==';
+GO
+IF OBJECT_ID('dbo.UserWorkplaces','U') IS NULL
+    CREATE TABLE dbo.UserWorkplaces(
+        uwp_user_guid uniqueidentifier NOT NULL,
+        uwp_workplace int              NOT NULL, -- Logo L_CAPIDIV.NR; -1 = all workplaces
+        CONSTRAINT PK_UserWorkplaces PRIMARY KEY (uwp_user_guid, uwp_workplace)
+    );
+GO
+IF COL_LENGTH('dbo.Users','usr_capacity_kg') IS NULL ALTER TABLE dbo.Users ADD usr_capacity_kg decimal(10,2) NULL; -- vehicle mass capacity, kg
+IF COL_LENGTH('dbo.Users','usr_max_orders')  IS NULL ALTER TABLE dbo.Users ADD usr_max_orders  int           NULL; -- max deliveries (qaime count) per run
+GO
 PRINT 'Upgrade finished.';
 GO
