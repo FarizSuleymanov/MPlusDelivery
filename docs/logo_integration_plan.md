@@ -1,0 +1,116 @@
+# Logo Tiger Integration Plan (DRAFT - analysis stage)
+
+Status: phases 0-2 done. Phases 4-9 wait for the customer DB with real qaimes. Phase 11-12 wait for LObject API docs. Next: phase 3.
+
+## 1. Goal
+
+Support **Logo Tiger** next to **Mikro ERP**. The ERP type is chosen by a parameter (per firm DB), so both can run in parallel.
+
+- **SELECT / UPDATE**: open SQL against the Logo database (same pattern as Mikro).
+- **INSERT / UPDATE of documents**: never direct SQL. Sent over HTTP to the LObject API on the customer's licensed Logo server. **The LObject API is written by a third party** who will send us its documentation; we only build the client side (dapi) once the contract is known.
+- First test target: local DB `Newbetaazerbaycan` (SQL Server `.`).
+- Work is done **query by query**: each phase below is one query/operation, reviewed and approved separately.
+
+## 2. Current Mikro design (what we replace)
+
+- C# does not touch Mikro tables. All Mikro access is hidden in procs/functions in `MPlusDelivery1` (cross-DB `<MikroDB>.dbo.X`) and in write procs created inside the Mikro DB (`docs/sql/DeliveryMikroSP.sql`).
+- ERP settings live in `dbo.Settings` (`MikroDBName`, `MikroSeries`, ...); validated in `SettingsAdminService.cs`. dbor UI: `settings-form.tsx`. No ERP type, firm or period field exists.
+- `dbo.Users` has `usr_warehouse`, `usr_return_warehouse`; roles 0 Admin, 1 Logistics, 2 Driver. No workplace field.
+- Abstraction seam: `sp_ErpGetWarehouses`, `fn_MikroGetParameters`, `fn_Get*` functions, `sp_getSharingReport`, `sp_getCarStock`, `sp_MPlusDelivery*` write procs, hardcoded `Mikro*` names in `TransferService.cs` / `LocationPointService.cs`.
+
+## 3. Findings in Newbetaazerbaycan (read-only)
+
+- Logo naming: `LG_{FIRM:000}_{PERIOD:00}_TABLE`. Card tables are per firm (`LG_100_ITEMS`, `LG_100_CLCARD`), movement tables per firm+period (`LG_100_12_STFICHE`).
+- Firms (`L_CAPIFIRM`): 100 Country Rep., 101 Factory, 102 Planting. Periods (`L_CAPIPERIOD`): firm 100 -> 10/11/12 (2023/2024/2025); firm 101 -> 6/7/8; firm 102 -> 3/4/5. Only year 2025 exists (test DB).
+- **Workplace (Is yeri) = Logo Division**: `L_CAPIDIV` (firm 100: 0 General Mgmt, 1 Baku, 2 Gence, 3 Berde, 4 Seki, 5 Lenkeran, 6 Sabirabad, 7 Goycay, 8 Quba, 9 Naxcivan, 10-13 factory/tea house).
+- **Warehouse**: `L_CAPIWHOUSE` (NR, NAME, DIVISNR). Many per division (service warehouses 2xxx, central 10x0, returns 12xx, showcase). DIVISNR 0 = shared/general.
+- Cards: `LG_100_ITEMS` (CODE, NAME), `LG_100_CLCARD` (CODE, DEFINITION_), 7994 items, 30891 clients. Salesmen `LG_SLSMAN`(124). `_YK_DRIVERS`(10) is a custom table (FULLNAME only).
+- Movement data is **empty**: STFICHE, ORFICHE, ORFLINE, INVOICE = 0 rows (ORFICHE is not used by our flow). `LG_100_12_STLINE` table does **not** exist (view `LV_100_12_STLINE` is broken). Only master data can be tested here; movement queries need real data or a fuller DB.
+- Other DBs on the server: MikroDB_V15_*/V16_01 (Mikro tests), MPlusDelivery1 (app DB).
+
+## 4. Parameters (new)
+
+Add to `dbo.Settings` + dbor settings screen + `SettingsAdminService` whitelist:
+
+| Key | Meaning |
+|---|---|
+| `ErpType` | `Mikro` or `LogoTiger` |
+| `LogoDBName` | Logo database (validate against sys.databases, same regex rule) |
+| `LogoFirmNo` | Firm number (e.g. 100); shown only when LogoTiger |
+| `LogoPeriodNo` | Period number (e.g. 12); shown only when LogoTiger |
+| `LogoApiUrl` | Base URL of the LObject API on customer server |
+| `LogoApiKey` | API credential (stored securely, never printed/committed) |
+| `LogoSeries` / numbering | Open question Q6 |
+
+Mikro keys stay unchanged. Table names are built from firm/period (`LG_{firm}_{period}_X`) only after strict numeric validation.
+
+## 5. Users and Workplace (Is yeri)
+
+Decisions (from user):
+- Workplace = Logo Division (`L_CAPIDIV.NR`). **0 is a real workplace** (General Management). **General / all = -1** (our own sentinel, not a Logo value).
+- A user can have **several** workplaces -> new table `dbo.UserWorkplaces(usr_guid, wp_no)` (idempotent, also added to `docs/sql/00_full_upgrade.sql`). A `-1` row = all workplaces.
+- Drivers: at least one real workplace is **mandatory** (not -1). Default for non-driver users: -1.
+- Users with specific workplaces see only warehouses/movements of those divisions (warehouses by `L_CAPIWHOUSE.DIVISNR`).
+- Enforced server-side in queries/API, not only in UI. dbor users screen gets a multi-select (from the phase 1 query, plus "All" = -1).
+
+## 6. Phases (one query each - review one by one)
+
+Legend: R = open SQL read, U = open SQL update, W = LObject API write.
+
+| # | Phase | Type | Mikro today | Logo equivalent (draft) | Status |
+|---|---|---|---|---|---|
+| 0 | ERP parameters + settings UI | - | `Settings` keys | section 4 | **done** (dapi SettingsAdminService + dbor settings form; build OK, not yet tested live) |
+| 1 | Workplaces list | R | none | `SELECT NR,NAME FROM [LogoDb].dbo.L_CAPIDIV WHERE FIRMNR=@firm ORDER BY NR` -> `GET api/v1/erp/workplaces` (409 if ERP is not Logo) | **done** (LogoReadService; build OK, SQL verified on Newbetaazerbaycan firm 100: 14 rows) |
+| 2 | Warehouses | R | `sp_ErpGetWarehouses` (DEPOLAR) | `SELECT NR,NAME FROM [LogoDb].dbo.L_CAPIWHOUSE WHERE FIRMNR=@f [AND DIVISNR IN (...)]` -> same `GET api/v1/erp/warehouses?workplaces=1,2` (Mikro path unchanged; -1 or empty = all). **done** (build OK, SQL verified: 110 rows firm 100). Per-user automatic filter comes with the `UserWorkplaces` step (users phase) | 
+| 3 | Driver ERP params | R | `fn_MikroGetParameters` (Settings + Users) | `GetLogoParameters(driverGuid)` in LocationPointService: same Settings + Users read, typed `LogoParameter` (db, firm, period, series, MainClientInInvoice, DriverWarehouse, DriverReturnWarehouse = Logo L_CAPIWHOUSE.NR); no DB change. **done** (build OK). Not wired into SaveFiche (phase 11). Driver workplaces added with `UserWorkplaces` | 
+| 4 | Loading list: sales dispatches (qaime), points, lines | R | `fn_getActivePoints`, `fn_getOrderReport`, `fn_getSharingLines` | **CHANGED: no orders.** Loading is based on sales dispatches `LG_f_p_STFICHE` (TRCODE 8) + `STLINE`, `CLCARD`, `ITEMS` (ORFICHE not used) | needs data |
+| 5 | Car (warehouse) stock | R | `fn_DepodakiMiktar` | `LV_f_p_STINVTOT` / `LG_f_p_STINVTOT` by INVENNO | needs data |
+| 6 | Sharing report | R | `sp_getSharingReport` (6 joins) | STFICHE/STLINE/INVOICE joins | needs data |
+| 7 | Point fiches | R | `sp_getPointFiches` | STFICHE by CLIENTREF | needs data |
+| 8 | Next document number | R/- | MAX(evrakno_sira) | **Own series** (decided): MAX of FICHENO with our prefix in `LG_f_p_STFICHE`, serialized (applock / LObject side) | to discuss |
+| 9 | Check existing invoice | R | `sp_CheckAndUpdateStatusDeliveredSharedLine` | INVOICE/STFICHE lookup by DOCODE/FICHENO | needs data |
+| 10 | Update lines/header | U->W | `sp_MPlusDeliveryUpdateHeader/UpdateDeleteLine` | **via LObject** (decided; open SQL stays read-only) | to discuss |
+| 11 | Complete delivery: convert dispatch to invoice | W | `sp_MPlusDeliveryInsertInvoiceHeader` + lines | **CHANGED:** on "complete" the sales dispatch (qaime) is converted into a sales invoice (faktura) via the third-party LObject API; contract pending its documentation | blocked by API docs |
+| 12 | Return document insert | W | `sp_MPlusDeliveryInsertReturnInvoiceLine` | LObject sales-return dispatch (TRCODE 3); to re-confirm with the new qaime flow | blocked by API docs |
+| 13 | Warehouse transfer insert | W | `sp_MPlusDeliveryInsertTransfer` | LObject transfer slip (STFICHE TRCODE 25), idempotency kept | to discuss |
+| 14 | ERP provider abstraction in C# | - | hardcoded `Mikro*` | `IErpProvider` (Mikro / Logo) chosen by `ErpType` | after 0-3 |
+
+Each phase gets: exact SQL / API contract, test with `Newbetaazerbaycan`, result notes, and an approval line.
+
+## 7. Risks
+
+- Test DB has no movement data and a broken STLINE view: phases 4-9 cannot be verified yet.
+- LObject API is written by a third party; contract, auth, error and idempotency details depend on their documentation (our proposal in section 8 item 4 may change). No double invoice on retry.
+- Open SQL UPDATE on Logo tables can break Logo internals (totals, links); keep UPDATEs minimal or move to LObject.
+- Cross-DB and per-period tables: period switch (new year) must be handled by parameter, not code.
+
+## 8. Decisions and open questions
+
+Decided:
+1. Workplace 0 is a real one (General Management); general / all = -1.
+2. Workplace = Division (`L_CAPIDIV`).
+3. A user may have several workplaces (`UserWorkplaces`).
+4. (changed) LObject API is written by a third party, who will send the documentation. The auth proposal below stays as our recommendation until then. Proposed auth: HTTPS only + per-customer API key header (`X-Api-Key`, kept in server config), optional IP allowlist of the dapi server, and a mandatory `Idempotency-Key` header on every write. Only dapi calls it; mobile/web never do.
+5. All Logo edits/inserts go through LObject; open SQL stays read-only. The existing update procs are `sp_MPlusDeliveryUpdateHeader` and `sp_MPlusDeliveryUpdateDeleteLine` (reviewed in phase 10).
+6. Own document series for Logo.
+7. (changed) No orders. Loading is by sales dispatches (qaime, STFICHE TRCODE 8); "complete" converts the dispatch into an invoice (faktura) through LObject.
+8. One ERP per firm DB at a time, chosen by `ErpType`.
+9. Test DB: `Newbetaazerbaycan` for now; full connection string comes later.
+
+10. Auth proposal in 4 approved.
+11. Irsaliye `STFICHE.TRCODE`: **8** = wholesale sales dispatch (delivery), **3** = wholesale sales return dispatch.
+12. Series is kept in our settings; the series is created by us on the numbering screen (own series per settings), so phase 8 reads/uses that series.
+13. Logo user/credentials for LObject will be provided later with the real DB.
+
+Resolved last:
+- (obsolete) ORFICHE is no longer used; what Logo must update on completion (dispatch->invoice link, status) is defined by the LObject API docs.
+
+## 9. Answers after the plan change
+
+1. Qaime = wholesale sales dispatch (`STFICHE.TRCODE=8`). The **invoice is the row created when the driver completes** the delivery.
+2. Qaimes are selected by **date range, workplace (division) and status**. Distribution to vehicles: considers vehicle volume, order count and invoice weight, and the client's location -> best-fit vehicles (an AI API may be used). **Discussed in detail in phase 9.**
+3. Yes, same as Mikro: lines can be deleted or quantities changed, even the invoice can be cancelled. Changed/deleted lines are removed from the invoice and the dispatch, and a **transfer to the vehicle warehouse is written** for them. **Discussed in detail in phase 9.**
+4. Returns stay a **separate return dispatch** (`STFICHE.TRCODE=3`).
+5. `LG_f_p_STLINE` exists on the customer DB. The user will provide that DB later: **do not start any phase that needs movement data (4-9) until it is given; wait for the user.**
+
+Consequences: phase 9 (new meaning) = detailed design of distribution + partial delivery/cancel flow; phases 4-9 are blocked until the DB arrives; phases 3, 8 (own series) and 14 do not need movement data.
