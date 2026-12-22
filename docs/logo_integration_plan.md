@@ -64,7 +64,7 @@ Legend: R = open SQL read, U = open SQL update, W = LObject API write.
 | 1A | Users: workplaces + driver capacity | R/W | none | `UserWorkplaces(uwp_user_guid, uwp_workplace)`, `Users.usr_capacity_kg`, `Users.usr_max_orders` (script `docs/sql/09_user_workplaces_capacity.sql` + section 7 of `00_full_upgrade.sql`, run on local DB). Users API + dbor user dialog (multi-select workplaces, -1 = all; driver needs a specific one when Logo is active; capacity kg and max orders for drivers). `GET erp/warehouses` is limited server-side to the caller's workplaces | **done** (script run on local MPlusDelivery1; API not live-tested) |
 | 2 | Warehouses | R | `sp_ErpGetWarehouses` (DEPOLAR) | `SELECT NR,NAME FROM [LogoDb].dbo.L_CAPIWHOUSE WHERE FIRMNR=@f [AND DIVISNR IN (...)]` -> same `GET api/v1/erp/warehouses?workplaces=1,2` (Mikro path unchanged; -1 or empty = all). **done** (build OK, SQL verified: 110 rows firm 100). Per-user automatic filter comes with the `UserWorkplaces` step (users phase) | 
 | 3 | Driver ERP params | R | `fn_MikroGetParameters` (Settings + Users) | `GetLogoParameters(driverGuid)` in LocationPointService: same Settings + Users read, typed `LogoParameter` (db, firm, period, series, MainClientInInvoice, DriverWarehouse, DriverReturnWarehouse = Logo L_CAPIWHOUSE.NR); no DB change. **done** (build OK). Not wired into SaveFiche (phase 11). Driver workplaces added with `UserWorkplaces` | 
-| 4 | Loading list: sales dispatches (qaime), points, lines | R | `fn_getActivePoints`, `fn_getOrderReport`, `fn_getSharingLines` | **CHANGED: no orders.** Loading is based on sales dispatches `LG_f_p_STFICHE` (TRCODE 8) + `STLINE`, `CLCARD`, `ITEMS` (ORFICHE not used) | needs data |
+| 4 | Loading list: qaimes (sales dispatch type 1, return dispatch type 0) | R | `sp_getUnsharedFiches` | **done** `LogoReadService.GetUnsharedFichesAsync` -> `GET api/v1/sharings/unshared-fiches` (Logo path): STFICHE TRCODE 3/8, BILLED=0, INVOICEREF=0, CANCELLED=0, date range, workplace via SOURCEINDEX->L_CAPIWHOUSE.DIVISNR (+ caller workplaces), not already in SharingLines; FICHENO stored whole in series (number 0); GPS from CLCARD.INCHARGE "lon,lat"; total = NETTOTAL; weight = SUM(AMOUNT x ITMUNITA.WEIGHT); car = driver regioncode = CLCARD.TAXOFFCODE, or empty when new setting `AiAutoDistribute`=1 (AI step in phase 9). Verified read-only: 18 type-1 + 2 type-0 pending on 2026-12 sample. **Blocker:** `L_CAPIWHOUSE` is missing in the restored DB (workplace filter and phase 2 fail until it is restored) |
 | 5 | Car (warehouse) stock | R | `fn_DepodakiMiktar` | `LV_f_p_STINVTOT` / `LG_f_p_STINVTOT` by INVENNO | needs data |
 | 6 | Sharing report | R | `sp_getSharingReport` (6 joins) | STFICHE/STLINE/INVOICE joins | needs data |
 | 7 | Point fiches | R | `sp_getPointFiches` | STFICHE by CLIENTREF | needs data |
@@ -74,7 +74,7 @@ Legend: R = open SQL read, U = open SQL update, W = LObject API write.
 | 11 | Complete delivery: convert dispatch to invoice | W | `sp_MPlusDeliveryInsertInvoiceHeader` + lines | **CHANGED:** on "complete" the sales dispatch (qaime) is converted into a sales invoice (faktura) via the third-party LObject API; contract pending its documentation | blocked by API docs |
 | 12 | Return document insert | W | `sp_MPlusDeliveryInsertReturnInvoiceLine` | LObject sales-return dispatch (TRCODE 3); to re-confirm with the new qaime flow | blocked by API docs |
 | 13 | Warehouse transfer insert | W | `sp_MPlusDeliveryInsertTransfer` | LObject transfer slip (STFICHE TRCODE 25), idempotency kept | to discuss |
-| 14 | ERP provider abstraction in C# | - | hardcoded `Mikro*` | `IErpProvider` (Mikro / Logo) chosen by `ErpType` | after 0-3 |
+| 14 | ERP provider abstraction in C# | - | hardcoded `Mikro*` | `IErpProvider` + `IErpProviderFactory` (Repository/Backoffice/IErpProvider.cs), `MikroErpProvider`, `LogoErpProvider`, `ErpProviderFactory` (Service/Backoffice/ErpProviders.cs); chosen by `ErpType`. Covers now: workplaces, user workplaces, warehouses, unshared fiches; controllers `erp/warehouses`, `erp/workplaces`, `sharings/unshared-fiches` use it. Add each new ERP operation (car stock, transfer, delivery) to the interface in its phase. **done** (build OK, not live-tested) |
 
 Each phase gets: exact SQL / API contract, test with `Newbetaazerbaycan`, result notes, and an approval line.
 
@@ -115,3 +115,41 @@ Resolved last:
 5. `LG_f_p_STLINE` exists on the customer DB. The user will provide that DB later: **do not start any phase that needs movement data (4-9) until it is given; wait for the user.**
 
 Consequences: phase 9 (new meaning) = detailed design of distribution + partial delivery/cancel flow; phases 4-9 are blocked until the DB arrives; phases 3, 8 (own series) and 14 do not need movement data.
+
+## 10. Restored Newbetaazerbaycan (checked 2026-12-21, read-only)
+
+- New period for firm 100: **13 (2026)**; firms 101: 9, 102: 6. Period 12 (2025) tables are gone; use `LogoPeriodNo = 13` for tests.
+- Real data now exists in `LG_100_13_*`: STFICHE 8 = 223,585 / 25 = 39,561 / 3 = 12,484 / 12 = 2,065 / 1 = 1,977 / 6 = 819; INVOICE (TRCODE 8) 223,584, ORFICHE 61,573. Dates 2026-01-05 .. 2026-12-21.
+- **Still missing: `LG_100_13_STLINE` (and `ORFLINE`)**. Only the broken views `LV_100_13_STLINE` exist, so line-level queries (phases 4-9) cannot run yet. Needs a restore that includes the STLINE table.
+- **No pending dispatches:** every TRCODE 8 fiche has `BILLED=1` and `INVOICEREF>0`, none `CANCELLED`. There is no unbilled sales dispatch in this copy, so the "load qaimes by status" query has nothing to return. Open question: what marks a qaime as "not yet delivered/invoiced" in the customer's real flow?
+- STFICHE has no `DIVISION` column; workplace must come from `DEPARTMENT`/`SOURCEINDEX` (warehouse -> `L_CAPIWHOUSE.DIVISNR`) - to decide in phase 4.
+
+## 11. Phase 4 analysis - "loading" = `sp_getUnsharedFiches` (Mikro) -> Logo
+
+What Mikro does today (`sp_getUnsharedFiches @DateFirst,@DateLast`, dynamic SQL in MPlusDelivery1): returns fiches in the date range that are **not yet in any sharing** (no SharingLines row with the same series/number/type, status<>5), from two sources:
+- Type 0 = return requests (`IADE_TALEPLERI`, requested qty > delivered qty).
+- Type 1 = sales dispatches not yet invoiced (`STOK_HAREKETLERI`, `sth_evraktip=1`, `sth_normal_iade=0`, `sth_fat_recid_recno=0`).
+Per fiche: client code/name, client GPS, series+number, total (qty x price - discounts + VAT), weight (**sum of unit weights, not x qty**), suggested car (**driver whose `usr_regioncode` = client tax-office code**).
+
+Logo mapping draft (period 13, firm 100):
+- Type 1: `LG_100_13_STFICHE` TRCODE 8, `INVOICEREF=0` / `BILLED=0` (not yet invoiced), `DATE_` in range, workplace by `SOURCEINDEX` -> `L_CAPIWHOUSE.DIVISNR`, lines from `LG_100_13_STLINE` (`LINENET`, `VATAMNT`, `AMOUNT`).
+- Client: `LG_100_CLCARD` (`CODE`, `DEFINITION_`, `LATITUTE`, `LONGITUDE`, `TAXOFFCODE`).
+- Weight: `LG_100_ITMUNITA.WEIGHT` (unit weight).
+- Excluding already shared: same join to our `SharingLines`.
+
+Data facts (restored DB, checked read-only):
+- STFICHE TRCODE 8: 223,585 rows, **all** `BILLED=1`, `INVOICEREF>0`, `GRPCODE=2`: no pending dispatch to load.
+- `FICHENO` is one alphanumeric string (e.g. `BKSF120265378`, 4-14 chars). Our SharingLines has `series` + integer `number`.
+- Client GPS (`LATITUTE`/`LONGITUDE`) is **empty for all 35,247 clients**.
+- `TAXOFFCODE` filled for 6,204 clients (values like `R`, `1-06`): possible region code for car matching.
+- Unit weight > 0 on only 1,800 of 24,430 unit rows.
+- Inserted STLINE sample (Excel) covers about half of the fiches.
+
+Questions for the user (phase 4):
+1. Pending marker: is "qaime not yet invoiced" = `BILLED=0` / `INVOICEREF=0` (Mikro analog)? No such row exists in this copy.
+2. Returns (Type 0): Mikro reads return **requests**. In Logo what is the source: return dispatches `TRCODE 3` with `BILLED=0`, or some request document?
+3. Car suggestion: same rule (driver `usr_regioncode` = client `TAXOFFCODE`)?
+4. `FICHENO`: store the whole string in our `shl_fiche_series` and number 0? or add a new column for the full number? (affects SharingLines, procs, mobile)
+5. Client GPS is empty in CLCARD: where are coordinates kept (other table/field), or filled later by the drivers/dbor?
+6. Weight: use qty x unit weight (needed for the new vehicle capacity)? Many items have no weight.
+7. Workplace filter by warehouse division (`SOURCEINDEX` -> `DIVISNR`) correct?
