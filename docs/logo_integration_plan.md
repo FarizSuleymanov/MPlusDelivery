@@ -192,3 +192,8 @@ Questions to agree before coding:
 - **Warning:** each unshared qaime carries `missingWeightCount` and up to 5 `missingWeightItems` ("code name") for items whose main unit has no weight (counted as 0). dbor shows a warning under the load box listing the distinct items.
 - **Data reality:** only 16 of 9,468 items have a main-unit weight (891 have a weight on some unit), so with the current data almost every qaime shows this warning and weights come out 0. Main-unit weights must be filled in Logo (or the rule revisited).
 - **Distribute button** (dbor sharing editor): sends the unassigned, movable fiches (key, lat, lng, weight) and the cars with their current load (kg, orders) to `POST api/v1/sharings/distribute`; the server subtracts the load from each car's capacity/max orders; the suggestion fills the car assignment (editable), unplaced ones stay unassigned with reasons shown. Nothing is saved until the user saves the sharing. Strings in az/en/ru.
+
+### 12.4 Weight rule changed again (supersedes the weight/warning rule of 12.3)
+
+- **Weight of a qaime line = `AMOUNT x ITMUNITA.WEIGHT` of the unit selected on the line** (`UNITLINEREF = UOMREF`), no unit conversion. A missing/0 weight of the selected unit counts as 0 and raises the warning "weight is not entered for the unit selected on the qaime" (`missingWeightCount` / `missingWeightItems`, shown by dbor under the load box, az/en/ru).
+- Checked on pending qaimes: weights are now filled (e.g. 3530 kg, 3461 kg, 175 kg) and none of the checked qaimes triggers the warning. The "Distribute" button is unchanged.
