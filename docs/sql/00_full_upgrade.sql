@@ -214,5 +214,10 @@ GO
 IF COL_LENGTH('dbo.Users','usr_capacity_kg') IS NULL ALTER TABLE dbo.Users ADD usr_capacity_kg decimal(10,2) NULL; -- vehicle mass capacity, kg
 IF COL_LENGTH('dbo.Users','usr_max_orders')  IS NULL ALTER TABLE dbo.Users ADD usr_max_orders  int           NULL; -- max deliveries (qaime count) per run
 GO
+PRINT '== 8. Settings: longer values (LObject API URL and key) ==';
+GO
+IF COL_LENGTH('dbo.Settings','set_value') < 400 -- bytes: 400 = nvarchar(200)
+    ALTER TABLE dbo.Settings ALTER COLUMN set_value nvarchar(200) NOT NULL;
+GO
 PRINT 'Upgrade finished.';
 GO

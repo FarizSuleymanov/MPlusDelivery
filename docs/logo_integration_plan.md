@@ -2,6 +2,8 @@
 
 Status: phases 0-2 done. Phases 4-9 wait for the customer DB with real qaimes. Phase 11-12 wait for LObject API docs. Next: phase 3.
 
+> **Changed 2026-12-22:** the LObject API is no longer written by a third party. We write it ourselves as a generic service (see [PlanForLObjectServices.md](PlanForLObjectServices.md)). Wherever this file says "third party" or "waits for LObject docs", read it as "waits for LObjectServices".
+
 ## 1. Goal
 
 Support **Logo Tiger** next to **Mikro ERP**. The ERP type is chosen by a parameter (per firm DB), so both can run in parallel.
@@ -213,3 +215,22 @@ Questions to agree before coding:
 **What our side must send / change** (when the API exists): `PointFicheGet` currently carries `LineNo` (= `STFICHELNNO`); the API needs the line's `LOGICALREF` -> expose it to mobile (e.g. in a new field; for return lines `OrderRecNo` already carries it). The existing "no invoice yet" check (phase 9) runs before the call; the numbering lock of phase 8 wraps number allocation if our side allocates the numbers.
 
 **Open questions for the LObject author:** can one call do all of operation 1 atomically; does LObject recalculate discount/promotion lines on amount change; how are stock shortages and locked records reported; does it need our document numbers or does it number by itself (we want our own series).
+
+## 14. LObjectServices verified on the live server (2026-12-22, firm 100, period 13)
+
+Decisions: transfer (materialSlip) fields follow the proven `InsertMove` method; full cancel must be tested (changing LObjectServices is allowed); returns are invoiced too.
+
+Verified with test dispatch 289277:
+- `batch` is atomic: line update succeeded, a failing second operation rolled it back.
+- Complete delivery = one batch: (0) `update salesDispatch`, line selected by `match {INTERNAL_REFERENCE: STLINE ref}`; (1) `invoiceDispatch` with our number; (2) `insert materialSlip` for the shortfall.
+- Result: invoice `MPPI00000001` (salesInvoice ref 262562), transfer `MPPT00000001` (ref 289463, 1010 -> 2133). Logo recalculated line and document discounts itself.
+- materialSlip fields used: `GROUP`=3, `TYPE`=25, `NUMBER`, `DATE` (dd.MM.yyyy), `TIME {$time}`, `DOC_NUMBER`, `SOURCE_WH`, `DEST_WH`, `SOURCE_DIVISION_NR`, `DEST_DIVISION_NR`; line: `LINE_TYPE`=0, `ITEM_CODE`, `QUANTITY`, `PRICE`, `UNIT_CODE`, `UNIT_CONV1/2/8`, `SOURCEINDEX`, `DESTINDEX`.
+- LObjectServices bug fixed: DataFields must be re-read after `Read` (a cached reference gave E_UNEXPECTED on every PATCH).
+
+Still to test: full cancel, return invoicing (need one more sales dispatch and one return dispatch), removing a line (qty 0 with its discount line).
+
+## 15. Complete delivery implemented in dapi (2026-12-22)
+
+`LogoDeliveryService` + `LObjectClient`, called by `LocationPoints/SaveFiche` when Logo is active. Status 3 on a sales fiche = one batch (quantities, invoice, transfer per source warehouse); status 5 = our DB only; an already invoiced qaime only gets the status. Lines are matched by `STFICHELNNO` -> `STLINE.LOGICALREF` = XML `INTERNAL_REFERENCE` (checked read-only on dispatch 287702).
+
+Not done: full cancel (status 4) and return fiches answer 409; line deletion (delivered 0) is coded but untested; no end-to-end run from the phone yet. Note: the mobile request timeout is 30 s.
