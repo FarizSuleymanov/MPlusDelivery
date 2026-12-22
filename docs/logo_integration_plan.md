@@ -244,3 +244,7 @@ Not done: full cancel (status 4) and return fiches answer 409; line deletion (de
 `PATCH salesDispatch/{ref}` with `{"fields":{"CANCELLED":1},"options":{"fillAccCodes":false,"reCalculate":false}}` cancels the qaime: header and all lines read back `CANCELLED=1` (tested on 289277). No LObjectServices change is needed. Stock effect to be confirmed in the Logo UI. Returns are not to be run for now (customer request).
 
 Implemented in `LogoDeliveryService.CancelAsync` (status 4, or status 3 with nothing delivered): one batch = `CANCELLED=1` + transfer of all goods to the car warehouse; an invoiced qaime is refused, an already cancelled one only gets the status. Not run end to end; cancel inside a batch is not live-tested yet.
+
+## 18. Logo numbering option (2026-12-22)
+
+If the Logo document series in dbor settings is empty or `~`, dapi sends number `~` and Logo numbers the invoice and transfer slips itself. Built, not live-tested.
