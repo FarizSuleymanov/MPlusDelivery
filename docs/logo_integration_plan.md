@@ -234,3 +234,13 @@ Still to test: full cancel, return invoicing (need one more sales dispatch and o
 `LogoDeliveryService` + `LObjectClient`, called by `LocationPoints/SaveFiche` when Logo is active. Status 3 on a sales fiche = one batch (quantities, invoice, transfer per source warehouse); status 5 = our DB only; an already invoiced qaime only gets the status. Lines are matched by `STFICHELNNO` -> `STLINE.LOGICALREF` = XML `INTERNAL_REFERENCE` (checked read-only on dispatch 287702).
 
 Not done: full cancel (status 4) and return fiches answer 409; line deletion (delivered 0) is coded but untested; no end-to-end run from the phone yet. Note: the mobile request timeout is 30 s.
+
+## 16. Warehouse transfer on Logo (phase 13, 2026-12-22)
+
+`car-stock/transfers` now writes a materialSlip through LObjectServices when Logo is active (`LogoTransfer`); the Mikro path is unchanged. Destination warehouses come from `L_CAPIWHOUSE`, lines use the item's main unit, no price is sent. The idempotency key is committed before the call and released only when Logo surely saved nothing. Live check 2026-12-22: the same request shape created `MPPT00000002` (ref 289547, 0.25 KG, 2133 -> 1010); Logo filled the unit factors (1/1) and left price and totals empty. The dbor screen itself is not tested end to end (the local Logo copy has no `STINVTOT` rows).
+
+## 17. Full cancel verified on the live server (2026-12-22)
+
+`PATCH salesDispatch/{ref}` with `{"fields":{"CANCELLED":1},"options":{"fillAccCodes":false,"reCalculate":false}}` cancels the qaime: header and all lines read back `CANCELLED=1` (tested on 289277). No LObjectServices change is needed. Stock effect to be confirmed in the Logo UI. Returns are not to be run for now (customer request).
+
+Implemented in `LogoDeliveryService.CancelAsync` (status 4, or status 3 with nothing delivered): one batch = `CANCELLED=1` + transfer of all goods to the car warehouse; an invoiced qaime is refused, an already cancelled one only gets the status. Not run end to end; cancel inside a batch is not live-tested yet.
