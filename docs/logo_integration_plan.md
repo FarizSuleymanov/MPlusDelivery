@@ -69,7 +69,7 @@ Legend: R = open SQL read, U = open SQL update, W = LObject API write.
 | 6 | Sharing report | R | `sp_getSharingReport` (6 Mikro joins) | `LogoReadService.GetSharingReportRowsAsync` (via `IErpProvider.GetSharingReportRowsAsync`, `BackofficeService.LoadReportLinesAsync` now uses it): same two-block shape as the proc; our SharingLines + Logo dates: fiche date = STFICHE (FICHENO = shl_fiche_series, TRCODE 8 for type 1 / 3 for type 0, not cancelled), invoice date = INVOICE via STFICHE.INVOICEREF, order date = ORFICHE via STLINE.ORDFICHEREF (empty when none). DTO property names `Mikro*Date` kept for the dbor contract. **done** (build OK; lookups verified with real Logo fiche numbers; end-to-end needs sharings created from Logo qaimes) |
 | 7 | Point fiches (mobile `GetPointFiches`) | R | `sp_getPointFiches` | `LogoReadService.GetPointFichesAsync`, called from `LocationPointService.GetPointFiches` when Logo is active: today's SharingLines of the driver+client -> STFICHE by FICHENO (TRCODE 8/3) -> STLINE (LINETYPE 0,1) + ITEMS + UNITSETL (line unit). LineNo = STFICHELNNO (odd numbers: even ones are discount lines), LineTotal = LINENET, OrderRecNo = STLINE.LOGICALREF for return lines (type 0) else 0. **done** (build OK; line join verified on real fiches BKSF120265376 and QYT-3000803; full query needs sharing lines of today for Logo qaimes) |
 | 8 | Next document number | R/- | `MAX(evrakno_sira)+1` | `LogoReadService.GetNextDocumentNumberAsync(dbKey, kind)` (`ILogoReadRepo`): own series from setting `LogoSeries` (max 6 chars) + kind letter (I = invoice in INVOICE, R = return dispatch TRCODE 3, T = transfer TRCODE 25 in STFICHE) + 8-digit counter = `MAX(numeric suffix)+1` among FICHENO with exactly that prefix and length (max 15 of 17 chars). Read-only proposal; writers (phases 10-13) must serialize with `sp_getapplock` (as `TransferService` does) and use it only after Logo accepts the document. **done** (build OK; filter SQL checked; no rows of our series exist yet, so first number is `<series><kind>00000001`). Kind letters I/R/T confirmed by the user |
-| 9 | Check existing invoice | R | `sp_CheckAndUpdateStatusDeliveredSharedLine` | INVOICE/STFICHE lookup by DOCODE/FICHENO | needs data |
+| 9 | Check existing invoice (restore of a delivered line) | R | `sp_CheckAndUpdateStatusDeliveredSharedLine` (Mikro: CARI_HESAP_HAREKETLERI link) | `LogoReadService.HasInvoiceAsync` (STFICHE by FICHENO+TRCODE, not cancelled, `INVOICEREF>0 OR BILLED=1`); `SharingWriteService.RestoreLineAsync` uses it when Logo is active and itself resets `shl_status` to 0 (the Mikro proc did that). **done** (build OK; verified on invoiced fiches SK26009214, SFGY20264579 = 1, pending BK70274550 = 0). Distribution and partial-delivery design: see section 12 |
 | 10 | Update lines/header | U->W | `sp_MPlusDeliveryUpdateHeader/UpdateDeleteLine` | **via LObject** (decided; open SQL stays read-only) | to discuss |
 | 11 | Complete delivery: convert dispatch to invoice | W | `sp_MPlusDeliveryInsertInvoiceHeader` + lines | **CHANGED:** on "complete" the sales dispatch (qaime) is converted into a sales invoice (faktura) via the third-party LObject API; contract pending its documentation | blocked by API docs |
 | 12 | Return document insert | W | `sp_MPlusDeliveryInsertReturnInvoiceLine` | LObject sales-return dispatch (TRCODE 3); to re-confirm with the new qaime flow | blocked by API docs |
@@ -153,3 +153,42 @@ Questions for the user (phase 4):
 5. Client GPS is empty in CLCARD: where are coordinates kept (other table/field), or filled later by the drivers/dbor?
 6. Weight: use qty x unit weight (needed for the new vehicle capacity)? Many items have no weight.
 7. Workplace filter by warehouse division (`SOURCEINDEX` -> `DIVISNR`) correct?
+
+## 12. Phase 9 design: distribution, partial delivery, cancel (open questions)
+
+Findings from the restored DB (read-only, 2026-12-22):
+- Item **volume is empty** (`ITMUNITA.VOLUME_` > 0 for 0 of 9,468 items) and **weight is filled for only 16** items. Capacity-based distribution by volume is impossible, by weight almost impossible, until master data is filled (or another source is chosen).
+- Pending dispatches carry `SOURCEINDEX` = a real warehouse NR (e.g. 2882) on STLINE; which warehouse that is (central or driver car) decides the direction of the "transfer to the vehicle warehouse".
+- Invoice number can differ from the dispatch number (e.g. dispatch `SFGY20264579` -> invoice `ABBK00001957`); the link is `STFICHE.INVOICEREF`.
+
+Questions to agree before coding:
+1. Distribution inputs: since volume/weight master data is missing, what is used? (order count only? weight where known? line count? region code?) Who fills item weight/volume?
+2. Algorithm: local rule-based (region + max orders + kg capacity, then nearest by GPS) or an external AI API? If AI: which provider, what data may leave the server (client codes/coordinates only?), and is the result a suggestion that logistics can edit before saving?
+3. Trigger: a button on the loading screen, or automatic when `AiAutoDistribute=1` while sharing is created?
+4. Partial delivery: on "complete", does the driver's changed quantity update the dispatch lines first (LObject), then the dispatch is converted to an invoice? What happens to the discount/promotion lines (even `STFICHELNNO`, LINETYPE 1/2) of changed lines: recalculated by Logo or proportionally by us?
+5. Transfer for removed/reduced quantities: from which warehouse to which? (the dispatch `SOURCEINDEX` is the car warehouse -> goods stay in the car, so is a transfer needed at all, or only a Logo-side correction?)
+6. Full cancel: cancel the dispatch (STFICHE `CANCELLED`) through LObject, or keep it and create a return? Is a cancelled qaime shown again in the loading list?
+7. Restore of a delivered line (status 3 -> 0) stays allowed only while no invoice exists (implemented in phase 9).
+
+### 12.1 User answers (2026-12-22)
+
+1. Weight exists for some items (`ITMUNITA.WEIGHT > 0`): use it. Weight of a qaime = sum(quantity x unit weight) (items without weight count as 0). If `AiAutoDistribute=1`: distribute by qaime weight vs car weight capacity (`usr_capacity_kg`), max order count (`usr_max_orders`) and client locations. Otherwise: by region code.
+2. Method follows `AiAutoDistribute` (region or AI). Provider: we research; free if good, otherwise propose paid options. Only minimal data leaves the server: order number, client location, qaime weight, car max weight, car max order count. The result is checked and editable by logistics.
+3. Runs from a **button**. With `AiAutoDistribute=1` the split is done only by AI (no region rule). Logistics then edits and saves.
+4. Partial delivery: changed quantities go to the dispatch lines through LObject, then the dispatch becomes an invoice. Discount/promotion lines are **recalculated by Logo**.
+5. Removed/reduced quantity is moved from the dispatch `SOURCEINDEX` warehouse to the car warehouse; when both are the same warehouse the goods simply stay in the car (no transfer).
+6. Full cancel: the dispatch is cancelled through LObject and, as for deleted lines, the goods are transferred to the car warehouse (same principle). Cancelled qaimes are not shown (already filtered by `CANCELLED=0`).
+
+### 12.2 Distribution implemented (decision: option A, Google OR-Tools in-process)
+
+- dapi: NuGet `Google.OrTools` (Service project), `DistributionService` (`IDistributionRepo`), endpoint `POST api/v1/sharings/distribute` (same auth as the other sharing write endpoints). Input: qaimes `{key, latitude, longitude, weight}` + car guids; car weight capacity (`usr_capacity_kg`) and max orders (`usr_max_orders`) are read from the driver cards. Output per qaime: `carGuid` or `reason` (`noLocation`, `tooHeavy`, `noCapacity`) -- a suggestion only, nothing saved. No external service is called, no client names/codes are used.
+- Model: capacitated vehicle routing, depot = centroid of the points, haversine distances, weight dimension (kg x 100), order-count dimension (+ mild balancing), unplaced qaimes allowed at a high penalty, time limit 3 s + 1 s per 100 qaimes (max 20 s). Cars without capacity/max orders are treated as unlimited.
+- Verified with synthetic data (32 qaimes, 3 cars): capacities respected (399/400 kg, 396/400 kg, 87/100 kg and 2 of 5 orders), unplaced ones reported with reasons; 3.1 s.
+- Not done yet: dbor button on the loading screen ("Distribute") + apply result into the editable car selection; when `AiAutoDistribute=1` the region-code suggestion is already skipped by the unshared list; weight fallback through unit conversion (open idea).
+
+### 12.3 Weight rule changed + distribute button (dbor)
+
+- **Weight of a qaime** (`LogoReadService.GetUnsharedFichesAsync`): per line `AMOUNT x (CONVFACT2 / CONVFACT1 of the line's unit) x WEIGHT of the item's MAIN unit (ITMUNITA.LINENR = 1)`, i.e. quantity converted to the main unit times the main-unit weight (conversion direction verified in the data: 1 Koli = CONVFACT2 main units). Phase 4 previously used the weight of the line's own unit row.
+- **Warning:** each unshared qaime carries `missingWeightCount` and up to 5 `missingWeightItems` ("code name") for items whose main unit has no weight (counted as 0). dbor shows a warning under the load box listing the distinct items.
+- **Data reality:** only 16 of 9,468 items have a main-unit weight (891 have a weight on some unit), so with the current data almost every qaime shows this warning and weights come out 0. Main-unit weights must be filled in Logo (or the rule revisited).
+- **Distribute button** (dbor sharing editor): sends the unassigned, movable fiches (key, lat, lng, weight) and the cars with their current load (kg, orders) to `POST api/v1/sharings/distribute`; the server subtracts the load from each car's capacity/max orders; the suggestion fills the car assignment (editable), unplaced ones stay unassigned with reasons shown. Nothing is saved until the user saves the sharing. Strings in az/en/ru.
