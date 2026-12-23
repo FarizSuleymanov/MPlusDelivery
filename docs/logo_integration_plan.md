@@ -53,6 +53,7 @@ Decisions (from user):
 - A user has **exactly one** choice: one workplace or All (changed 2026-12-23; before it could be several). Table `dbo.UserWorkplaces(usr_guid, wp_no)` (idempotent, also added to `docs/sql/00_full_upgrade.sql`). A `-1` row = all workplaces.
 - Drivers: at least one real workplace is **mandatory** (not -1). Default for non-driver users: -1.
 - A user with a specific workplace sees and distributes only that division's cars and qaimes, plus its warehouses (warehouses by `L_CAPIWHOUSE.DIVISNR`). Cars are matched through the driver's workplace (`IDriverScope` in dapi): driver list, sharing edit/save/distribute, car stock and transfers, map, report. A driver without a workplace is hidden from such users. In a saved sharing, cars of another workplace keep their lines but receive no new ones.
+- Warehouse coordinates (added 2026-12-23): `Settings` rows `DepotLocation` (general) and `DepotLocation.{workplace}`, value `latitude,longitude`; edited on the dbor settings screen, read by `api/v1/depots`. Auto distribution starts each car at its workplace depot (else the general one, else the centre of the qaimes). The sharing editor has car-map and all-cars-map tabs (read-only, points only).
 - Enforced server-side in queries/API, not only in UI. dbor users screen has a single select (the phase 1 query; "All" = -1, not offered for drivers).
 
 ## 6. Phases (one query each - review one by one)
