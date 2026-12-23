@@ -20,3 +20,7 @@ All legacy writes run inside DatabaseService.QueryInTransaction (atomic). Errors
 ## Permissions / Settings
 - Permissions: only RouteOrderFirstDate/LastDate, value "yyyyMMdd HH:mm"; SetPermissions deletes all of user's rows then inserts; no validation.
 - Settings: keys MikroSeries, MikroDBName, FTPPort, FTPUser, FTPassword (sic), FTPServer, AddImages, MainClientInInvoice, GPSAccuracy, GPSControl. GetParameters is roles 0,2 (drivers can read FTP password). SetParameters accepts any key. MikroDBName/MikroSeries interpolated into SQL.
+
+## Driver target warehouses
+- `UserTargetWarehouses(utw_user_guid, utw_warehouse)`: required for drivers (`targetWarehouses` in `/v1/users`). `GET /v1/car-stock/target-warehouses?carGuid=` lists them; the transfer POST rejects any other `warehouseIn`.
+- Run `00_full_upgrade.sql` before deploying this dapi version; drivers without targets cannot transfer until edited.

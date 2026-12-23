@@ -70,6 +70,12 @@ CREATE TABLE dbo.UserWorkplaces(
     CONSTRAINT PK_UserWorkplaces PRIMARY KEY (uwp_user_guid, uwp_workplace)
 );
 GO
+CREATE TABLE dbo.UserTargetWarehouses(
+    utw_user_guid uniqueidentifier NOT NULL,
+    utw_warehouse int              NOT NULL, -- ERP warehouse a driver's car stock may be transferred to
+    CONSTRAINT PK_UserTargetWarehouses PRIMARY KEY (utw_user_guid, utw_warehouse)
+);
+GO
 CREATE TABLE dbo.Settings(
     set_guid  uniqueidentifier NOT NULL CONSTRAINT DF_Settings_set_guid DEFAULT NEWID() CONSTRAINT PK_Settings PRIMARY KEY,
     set_name  varchar(50)      NOT NULL,

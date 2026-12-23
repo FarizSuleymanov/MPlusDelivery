@@ -211,6 +211,13 @@ IF OBJECT_ID('dbo.UserWorkplaces','U') IS NULL
         CONSTRAINT PK_UserWorkplaces PRIMARY KEY (uwp_user_guid, uwp_workplace)
     );
 GO
+IF OBJECT_ID('dbo.UserTargetWarehouses','U') IS NULL
+    CREATE TABLE dbo.UserTargetWarehouses(
+        utw_user_guid uniqueidentifier NOT NULL,
+        utw_warehouse int              NOT NULL, -- ERP warehouse a driver's car stock may be transferred to
+        CONSTRAINT PK_UserTargetWarehouses PRIMARY KEY (utw_user_guid, utw_warehouse)
+    );
+GO
 IF COL_LENGTH('dbo.Users','usr_capacity_kg') IS NULL ALTER TABLE dbo.Users ADD usr_capacity_kg decimal(10,2) NULL; -- vehicle mass capacity, kg
 IF COL_LENGTH('dbo.Users','usr_max_orders')  IS NULL ALTER TABLE dbo.Users ADD usr_max_orders  int           NULL; -- max deliveries (qaime count) per run
 GO
