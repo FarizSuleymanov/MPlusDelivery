@@ -50,10 +50,10 @@ Mikro keys stay unchanged. Table names are built from firm/period (`LG_{firm}_{p
 
 Decisions (from user):
 - Workplace = Logo Division (`L_CAPIDIV.NR`). **0 is a real workplace** (General Management). **General / all = -1** (our own sentinel, not a Logo value).
-- A user can have **several** workplaces -> new table `dbo.UserWorkplaces(usr_guid, wp_no)` (idempotent, also added to `docs/sql/00_full_upgrade.sql`). A `-1` row = all workplaces.
+- A user has **exactly one** choice: one workplace or All (changed 2026-12-23; before it could be several). Table `dbo.UserWorkplaces(usr_guid, wp_no)` (idempotent, also added to `docs/sql/00_full_upgrade.sql`). A `-1` row = all workplaces.
 - Drivers: at least one real workplace is **mandatory** (not -1). Default for non-driver users: -1.
-- Users with specific workplaces see only warehouses/movements of those divisions (warehouses by `L_CAPIWHOUSE.DIVISNR`).
-- Enforced server-side in queries/API, not only in UI. dbor users screen gets a multi-select (from the phase 1 query, plus "All" = -1).
+- A user with a specific workplace sees and distributes only that division's cars and qaimes, plus its warehouses (warehouses by `L_CAPIWHOUSE.DIVISNR`). Cars are matched through the driver's workplace (`IDriverScope` in dapi): driver list, sharing edit/save/distribute, car stock and transfers, map, report. A driver without a workplace is hidden from such users. In a saved sharing, cars of another workplace keep their lines but receive no new ones.
+- Enforced server-side in queries/API, not only in UI. dbor users screen has a single select (the phase 1 query; "All" = -1, not offered for drivers).
 
 ## 6. Phases (one query each - review one by one)
 
@@ -92,7 +92,7 @@ Each phase gets: exact SQL / API contract, test with `Newbetaazerbaycan`, result
 Decided:
 1. Workplace 0 is a real one (General Management); general / all = -1.
 2. Workplace = Division (`L_CAPIDIV`).
-3. A user may have several workplaces (`UserWorkplaces`).
+3. A user has one workplace or All (`UserWorkplaces`, one row).
 4. (changed) LObject API is written by a third party, who will send the documentation. The auth proposal below stays as our recommendation until then. Proposed auth: HTTPS only + per-customer API key header (`X-Api-Key`, kept in server config), optional IP allowlist of the dapi server, and a mandatory `Idempotency-Key` header on every write. Only dapi calls it; mobile/web never do.
 5. All Logo edits/inserts go through LObject; open SQL stays read-only. The existing update procs are `sp_MPlusDeliveryUpdateHeader` and `sp_MPlusDeliveryUpdateDeleteLine` (reviewed in phase 10).
 6. Own document series for Logo.
