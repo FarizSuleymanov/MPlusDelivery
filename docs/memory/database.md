@@ -31,6 +31,11 @@ usr_pass = unsalted SHA-1 hex (40 chars) computed on the Flutter client; DB/proc
 - Extra nullable columns on Users and a new RefreshTokens table would not break existing procs.
 
 ## DriverLocations (map feature)
-- `dbo.DriverLocations` (loc_user_guid, loc_header_guid, loc_client_code, loc_status, loc_latitude, loc_longitude, loc_date). Script: `sql/08_driver_locations.sql` (also section 6 of `00_full_upgrade.sql`). NOT yet executed on any DB - run it before using the map.
+- `dbo.DriverLocations` (loc_user_guid, loc_header_guid, loc_client_code, loc_status, loc_latitude, loc_longitude, loc_date). Script: section 6 of `sql/00_full_upgrade.sql`. NOT yet executed on any DB - run it before using the map.
 - Written by dapi `UpdatePointStatus` / `SaveFiche` (best effort, ignored if lat/lng missing or table absent). dapp sends `latitude`/`longitude` on status change (no background GPS).
 - Read by `GET api/v1/driver-locations/latest?hours=24` and `.../track?driverGuid&date`; dbor page `/map` (leaflet + OpenStreetMap).
+
+## Logo procedures and cleanup (2026-12-23)
+- Logo reads are stored procedures `sp_Logo*` in MPlusDelivery1 (shared helper `sp_LogoPrepareSql` takes DB/firm/period from Settings). Mikro procs/functions unchanged. Script: section 9 of `sql/00_full_upgrade.sql`; run it BEFORE deploying the matching dapi.
+- 15 unused routines and 4 unused user types were dropped on the local DB (backup `MPlusDelivery1_before_logo_sp_20261223.bak` in the SQL default backup folder). The procedure list in the Programmability section above is historical.
+- New empty installation: `sql/full_install.sql` (schema, routines, default settings, first admin). Every later schema/procedure change must be added there as well as to `00_full_upgrade.sql`.

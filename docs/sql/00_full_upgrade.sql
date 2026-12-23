@@ -219,5 +219,362 @@ GO
 IF COL_LENGTH('dbo.Settings','set_value') < 400 -- bytes: 400 = nvarchar(200)
     ALTER TABLE dbo.Settings ALTER COLUMN set_value nvarchar(200) NOT NULL;
 GO
+PRINT '== 9. Logo procedures (sp_Logo*) and removal of unused objects ==';
+GO
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+CREATE OR ALTER PROCEDURE dbo.sp_LogoPrepareSql
+    @Sql  nvarchar(max) OUTPUT,
+    @Firm int = NULL OUTPUT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Db sysname, @Period int, @Root nvarchar(300), @FirmPrefix nvarchar(400);
+    SELECT @Db     = MAX(CASE WHEN set_name = 'LogoDBName'   THEN set_value END),
+           @Firm   = TRY_CAST(MAX(CASE WHEN set_name = 'LogoFirmNo'   THEN set_value END) AS int),
+           @Period = TRY_CAST(MAX(CASE WHEN set_name = 'LogoPeriodNo' THEN set_value END) AS int)
+    FROM dbo.Settings
+    WHERE set_name IN ('LogoDBName', 'LogoFirmNo', 'LogoPeriodNo');
+
+    IF @Db IS NULL OR DB_ID(@Db) IS NULL OR @Firm IS NULL OR @Period IS NULL
+        THROW 50409, 'Logo settings are incomplete.', 1;
+
+    SET @Root = QUOTENAME(@Db) + N'.[dbo].';
+    SET @FirmPrefix = @Root + N'LG_' + FORMAT(@Firm, '000') + N'_';
+    SET @Sql = REPLACE(@Sql, N'{DB}', @Root);
+    SET @Sql = REPLACE(@Sql, N'{FIRM}', @FirmPrefix);
+    SET @Sql = REPLACE(@Sql, N'{PER}', @FirmPrefix + FORMAT(@Period, '00') + N'_');
+END
+GO
+CREATE OR ALTER PROCEDURE dbo.sp_LogoGetWorkplaces
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Firm int, @Sql nvarchar(max) = N'
+        SELECT [NR], [NAME] FROM {DB}[L_CAPIDIV] WHERE [FIRMNR] = @Firm ORDER BY [NR];';
+    EXEC dbo.sp_LogoPrepareSql @Sql OUTPUT, @Firm OUTPUT;
+    EXEC sys.sp_executesql @Sql, N'@Firm int', @Firm;
+END
+GO
+-- @Workplaces: comma separated division numbers, NULL = all.
+CREATE OR ALTER PROCEDURE dbo.sp_LogoGetWarehouses
+    @Workplaces varchar(max) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Firm int, @Sql nvarchar(max) = N'
+        SELECT [NR], [NAME] FROM {DB}[L_CAPIWHOUSE]
+        WHERE [FIRMNR] = @Firm
+          AND (@Workplaces IS NULL OR CHARINDEX('','' + CONVERT(varchar(12), [DIVISNR]) + '','', '','' + @Workplaces + '','') > 0)
+        ORDER BY [NR];';
+    EXEC dbo.sp_LogoPrepareSql @Sql OUTPUT, @Firm OUTPUT;
+    EXEC sys.sp_executesql @Sql, N'@Firm int, @Workplaces varchar(max)', @Firm, @Workplaces;
+END
+GO
+-- Qaimes (dispatch TRCODE 8 / return dispatch TRCODE 3) not invoiced and not yet in a sharing.
+CREATE OR ALTER PROCEDURE dbo.sp_LogoGetUnsharedFiches
+    @DateFirst  date,
+    @DateLast   date,
+    @Workplaces varchar(max) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Firm int, @DateEnd date = DATEADD(DAY, 1, @DateLast);
+    DECLARE @Sql nvarchar(max) = N'
+        SELECT CASE f.[TRCODE] WHEN 8 THEN 1 ELSE 0 END AS FicheType,
+               cl.[CODE] AS ClientCode, cl.[DEFINITION_] AS ClientName, cl.[INCHARGE] AS Coords,
+               f.[FICHENO] AS FicheNo, f.[NETTOTAL] AS Total, ISNULL(w.[Weight], 0) AS Weight, {CAR} AS CarGuid,
+               ISNULL(mw.[Cnt], 0) AS MissingCnt, mw.[Names] AS MissingNames
+        FROM {PER}STFICHE f
+        INNER JOIN {FIRM}CLCARD cl ON cl.[LOGICALREF] = f.[CLIENTREF]
+        INNER JOIN {DB}[L_CAPIWHOUSE] wh ON wh.[FIRMNR] = @Firm AND wh.[NR] = f.[SOURCEINDEX]
+        -- Weight = quantity x weight of the unit selected on the line (no unit conversion); missing weight counts as 0.
+        OUTER APPLY (SELECT SUM(l.[AMOUNT] * ISNULL(u.[WEIGHT], 0)) AS [Weight]
+                     FROM {PER}STLINE l
+                     LEFT JOIN {FIRM}ITMUNITA u ON u.[ITEMREF] = l.[STOCKREF] AND u.[UNITLINEREF] = l.[UOMREF]
+                     WHERE l.[STFICHEREF] = f.[LOGICALREF] AND l.[LINETYPE] = 0) w
+        OUTER APPLY (SELECT COUNT(*) AS [Cnt],
+                            STUFF((SELECT TOP 5 ''|'' + it.[CODE] + '' '' + ISNULL(it.[NAME], '''')
+                                   FROM (SELECT DISTINCT l2.[STOCKREF] FROM {PER}STLINE l2
+                                         LEFT JOIN {FIRM}ITMUNITA m2 ON m2.[ITEMREF] = l2.[STOCKREF] AND m2.[UNITLINEREF] = l2.[UOMREF]
+                                         WHERE l2.[STFICHEREF] = f.[LOGICALREF] AND l2.[LINETYPE] = 0 AND ISNULL(m2.[WEIGHT], 0) = 0) x
+                                   INNER JOIN {FIRM}ITEMS it ON it.[LOGICALREF] = x.[STOCKREF]
+                                   ORDER BY it.[CODE] FOR XML PATH(''''), TYPE).value(''.'', ''nvarchar(max)''), 1, 1, '''') AS [Names]
+                     FROM (SELECT DISTINCT l3.[STOCKREF] FROM {PER}STLINE l3
+                           LEFT JOIN {FIRM}ITMUNITA m3 ON m3.[ITEMREF] = l3.[STOCKREF] AND m3.[UNITLINEREF] = l3.[UOMREF]
+                           WHERE l3.[STFICHEREF] = f.[LOGICALREF] AND l3.[LINETYPE] = 0 AND ISNULL(m3.[WEIGHT], 0) = 0) y) mw
+        {CARJOIN}
+        LEFT JOIN [dbo].[SharingLines] shl
+               ON shl.[shl_fiche_series] COLLATE DATABASE_DEFAULT = f.[FICHENO] COLLATE DATABASE_DEFAULT
+              AND shl.[shl_fiche_type] = CASE f.[TRCODE] WHEN 8 THEN 1 ELSE 0 END AND shl.[shl_status] <> 5
+        WHERE f.[TRCODE] IN (3, 8) AND f.[BILLED] = 0 AND f.[INVOICEREF] = 0 AND f.[CANCELLED] = 0
+          AND f.[DATE_] >= @DateFirst AND f.[DATE_] < @DateEnd AND shl.[shl_guid] IS NULL
+          AND (@Workplaces IS NULL OR CHARINDEX('','' + CONVERT(varchar(12), wh.[DIVISNR]) + '','', '','' + @Workplaces + '','') > 0)
+        ORDER BY CarGuid, f.[FICHENO];';
+
+    -- Car suggestion: driver region code = client tax-office code, unless AI distribution is on (then empty).
+    DECLARE @Empty nvarchar(100) = N'CAST(''00000000-0000-0000-0000-000000000000'' AS uniqueidentifier)';
+    IF EXISTS (SELECT 1 FROM dbo.Settings WHERE set_name = 'AiAutoDistribute' AND set_value = '1')
+    BEGIN
+        SET @Sql = REPLACE(@Sql, N'{CAR}', @Empty);
+        SET @Sql = REPLACE(@Sql, N'{CARJOIN}', N'');
+    END
+    ELSE
+    BEGIN
+        SET @Sql = REPLACE(@Sql, N'{CAR}', N'ISNULL(d.[usr_guid], ' + @Empty + N')');
+        SET @Sql = REPLACE(@Sql, N'{CARJOIN}', N'
+        OUTER APPLY (SELECT TOP 1 u.[usr_guid] FROM [dbo].[Users] u
+                     WHERE u.[usr_roll] = 2 AND u.[usr_status] = 1 AND cl.[TAXOFFCODE] <> ''''
+                       AND u.[usr_regioncode] COLLATE DATABASE_DEFAULT = cl.[TAXOFFCODE] COLLATE DATABASE_DEFAULT
+                     ORDER BY u.[usr_guid]) d');
+    END
+
+    EXEC dbo.sp_LogoPrepareSql @Sql OUTPUT, @Firm OUTPUT;
+    EXEC sys.sp_executesql @Sql, N'@Firm int, @DateFirst date, @DateEnd date, @Workplaces varchar(max)',
+         @Firm, @DateFirst, @DateEnd, @Workplaces;
+END
+GO
+-- Same result shape as sp_getSharingReport. @Code filters by sharing code, otherwise by sharing date.
+CREATE OR ALTER PROCEDURE dbo.sp_LogoGetSharingReport
+    @DateFirst date,
+    @DateLast  date,
+    @Code      nvarchar(50) = NULL,
+    @AllName   nvarchar(100)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Filter nvarchar(200) = CASE
+        WHEN ISNULL(@Code, N'') <> N'' THEN N'shh.[shh_code] = @Code'
+        ELSE N'shh.[shh_date] >= @DateFirst AND shh.[shh_date] < DATEADD(DAY, 1, @DateLast)' END;
+
+    DECLARE @Dates nvarchar(max) = N'
+        OUTER APPLY (SELECT TOP 1 f.[LOGICALREF], f.[DATE_], f.[INVOICEREF] FROM {PER}STFICHE f
+                     WHERE f.[FICHENO] COLLATE DATABASE_DEFAULT = shl.[shl_fiche_series] COLLATE DATABASE_DEFAULT
+                       AND f.[TRCODE] = CASE shl.[shl_fiche_type] WHEN 0 THEN 3 ELSE 8 END AND f.[CANCELLED] = 0
+                     ORDER BY f.[LOGICALREF] DESC) st
+        OUTER APPLY (SELECT TOP 1 i.[DATE_] FROM {PER}INVOICE i WHERE i.[LOGICALREF] = st.[INVOICEREF] AND st.[INVOICEREF] > 0) inv
+        OUTER APPLY (SELECT TOP 1 o.[DATE_] FROM {PER}STLINE l INNER JOIN {PER}ORFICHE o ON o.[LOGICALREF] = l.[ORDFICHEREF]
+                     WHERE l.[STFICHEREF] = st.[LOGICALREF] AND l.[ORDFICHEREF] > 0) ord';
+
+    DECLARE @Cols nvarchar(max) = N'
+        shl.[shl_guid] AS SharingLineGuid, shl.[shl_client_code] AS ClientCode, shl.[shl_client_description] AS ClientDescription,
+        shl.[shl_client_latitude] AS ClientLatitude, shl.[shl_client_longitude] AS ClientLongitude,
+        shl.[shl_fiche_series] AS FicheSeries, shl.[shl_fiche_number] AS FicheNumber, shl.[shl_fiche_total] AS FicheTotal,
+        shl.[shl_fiche_weight] AS FicheWeight, shl.[shl_distance] AS Distance, shl.[shl_status] AS [Status],
+        CASE WHEN ISNULL(shl.[shl_completion_type], 0) = 0 THEN ''Tamam'' ELSE ''Natamam'' END AS ComplationType,
+        shh.[shh_code] AS SharingCode, CONVERT(varchar, shh.[shh_date], 104) AS SharingDate,
+        ISNULL(CONVERT(varchar, ord.[DATE_], 104), '''') AS MikroOrderDate,
+        ISNULL(CONVERT(varchar, st.[DATE_], 104), '''') AS MikroFicheDate,
+        ISNULL(CONVERT(varchar, inv.[DATE_], 104), '''') AS MikroInvoiceDate,
+        shl.[shl_fiche_type] AS FicheType';
+
+    DECLARE @Sql nvarchar(max) = N'
+        SELECT DISTINCT CAST(''00000000-0000-0000-0000-000000000000'' AS uniqueidentifier) AS CarGuid, @AllName AS CarDriver,
+               ''00-ZZ-000'' AS CarNumber,' + @Cols + N'
+        FROM [dbo].[SharingLines] shl
+        INNER JOIN [dbo].[SharingHeaders] shh ON shh.[shh_guid] = shl.[shl_header_guid]' + @Dates + N'
+        WHERE ' + @Filter + N'
+        UNION ALL
+        SELECT DISTINCT car.[usr_guid], car.[usr_fullname], car.[usr_carnumber],' + @Cols + N'
+        FROM [dbo].[Users] car
+        INNER JOIN [dbo].[SharingLines] shl ON shl.[shl_car_guid] = car.[usr_guid]
+        INNER JOIN [dbo].[SharingHeaders] shh ON shh.[shh_guid] = shl.[shl_header_guid]' + @Dates + N'
+        WHERE car.[usr_roll] = 2 AND car.[usr_status] = 1 AND ' + @Filter + N'
+;';
+
+    EXEC dbo.sp_LogoPrepareSql @Sql OUTPUT;
+    EXEC sys.sp_executesql @Sql, N'@DateFirst date, @DateLast date, @Code nvarchar(50), @AllName nvarchar(100)',
+         @DateFirst, @DateLast, @Code, @AllName;
+END
+GO
+-- Stock of one warehouse: SUM(STINVTOT.ONHAND) per item (only > 0), in the item's main unit.
+CREATE OR ALTER PROCEDURE dbo.sp_LogoGetCarStock
+    @Warehouse int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Sql nvarchar(max) = N'
+        SELECT i.[CODE], i.[NAME], q.[Qty], ISNULL(u.[NAME], '''') AS Unit
+        FROM (SELECT t.[STOCKREF], SUM(t.[ONHAND]) AS Qty FROM {PER}STINVTOT t WHERE t.[INVENNO] = @Warehouse
+              GROUP BY t.[STOCKREF] HAVING SUM(t.[ONHAND]) > 0) q
+        INNER JOIN {FIRM}ITEMS i ON i.[LOGICALREF] = q.[STOCKREF]
+        LEFT JOIN {FIRM}UNITSETL u ON u.[UNITSETREF] = i.[UNITSETREF] AND u.[MAINUNIT] = 1
+        ORDER BY i.[NAME];';
+    EXEC dbo.sp_LogoPrepareSql @Sql OUTPUT;
+    EXEC sys.sp_executesql @Sql, N'@Warehouse int', @Warehouse;
+END
+GO
+-- Mobile: today's qaime lines of one client of a driver, same shape as sp_getPointFiches.
+CREATE OR ALTER PROCEDURE dbo.sp_LogoGetPointFiches
+    @DriverGuid uniqueidentifier,
+    @ClientCode nvarchar(50)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Sql nvarchar(max) = N'
+        SELECT DISTINCT shl.[shl_fiche_type] AS FicheType, shl.[shl_guid] AS SharingLineGuid, shl.[shl_fiche_series] AS Series,
+               shl.[shl_fiche_number] AS Number, shl.[shl_fiche_total] AS Total,
+               CASE WHEN shlp.[shl_guid] IS NULL THEN 0 ELSE 1 END AS HasPassedFiche,
+               l.[STFICHELNNO] AS [LineNo], i.[CODE] AS ItemCode, i.[NAME] AS ItemName, l.[AMOUNT] AS Amount,
+               ISNULL(u.[NAME], '''') AS Unit, ROUND(l.[LINENET], 2) AS LineTotal,
+               CASE WHEN shl.[shl_fiche_type] = 0 THEN l.[LOGICALREF] ELSE 0 END AS OrderRecNo
+        FROM [dbo].[SharingLines] shl
+        INNER JOIN [dbo].[SharingHeaders] shh ON shh.[shh_guid] = shl.[shl_header_guid]
+        INNER JOIN {PER}STFICHE f ON f.[FICHENO] COLLATE DATABASE_DEFAULT = shl.[shl_fiche_series] COLLATE DATABASE_DEFAULT
+                                 AND f.[TRCODE] = CASE shl.[shl_fiche_type] WHEN 0 THEN 3 ELSE 8 END AND f.[CANCELLED] = 0
+        INNER JOIN {PER}STLINE l ON l.[STFICHEREF] = f.[LOGICALREF] AND l.[LINETYPE] IN (0, 1) AND l.[CANCELLED] = 0
+        INNER JOIN {FIRM}ITEMS i ON i.[LOGICALREF] = l.[STOCKREF]
+        LEFT JOIN {FIRM}UNITSETL u ON u.[LOGICALREF] = l.[UOMREF]
+        LEFT JOIN [dbo].[SharingLines] shlp ON shlp.[shl_fiche_series] = shl.[shl_fiche_series]
+                                           AND shlp.[shl_fiche_number] = shl.[shl_fiche_number] AND shlp.[shl_status] = 5
+        WHERE shl.[shl_car_guid] = @DriverGuid AND shl.[shl_status] IN (0, 1, 2)
+          AND CAST(shh.[shh_date] AS date) = CAST(GETDATE() AS date) AND shl.[shl_client_code] = @ClientCode
+        ORDER BY Series, Number, [LineNo];';
+    EXEC dbo.sp_LogoPrepareSql @Sql OUTPUT;
+    EXEC sys.sp_executesql @Sql, N'@DriverGuid uniqueidentifier, @ClientCode nvarchar(50)', @DriverGuid, @ClientCode;
+END
+GO
+-- 1 when the qaime already has an invoice.
+CREATE OR ALTER PROCEDURE dbo.sp_LogoCheckInvoice
+    @FicheNo nvarchar(50),
+    @TrCode  int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Sql nvarchar(max) = N'
+        SELECT CASE WHEN EXISTS (SELECT 1 FROM {PER}STFICHE f
+                WHERE f.[FICHENO] COLLATE DATABASE_DEFAULT = @FicheNo COLLATE DATABASE_DEFAULT AND f.[TRCODE] = @TrCode
+                  AND f.[CANCELLED] = 0 AND (f.[INVOICEREF] > 0 OR f.[BILLED] = 1)) THEN 1 ELSE 0 END;';
+    EXEC dbo.sp_LogoPrepareSql @Sql OUTPUT;
+    EXEC sys.sp_executesql @Sql, N'@FicheNo nvarchar(50), @TrCode int', @FicheNo, @TrCode;
+END
+GO
+-- Highest numeric suffix (8 digits) among documents with exactly this prefix. @Kind: I = invoice, T/R = stock fiche.
+CREATE OR ALTER PROCEDURE dbo.sp_LogoGetNextDocumentNumber
+    @Kind   char(1),
+    @Prefix nvarchar(10)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Sql nvarchar(max) = N'
+        SELECT ISNULL(MAX(TRY_CAST(SUBSTRING([FICHENO], LEN(@Prefix) + 1, 17) AS int)), 0)
+        FROM {TABLE}
+        WHERE LEFT([FICHENO], LEN(@Prefix)) = @Prefix COLLATE Latin1_General_CS_AS
+          AND LEN([FICHENO]) = LEN(@Prefix) + 8
+          AND SUBSTRING([FICHENO], LEN(@Prefix) + 1, 17) NOT LIKE ''%[^0-9]%'';';
+    SET @Sql = REPLACE(@Sql, N'{TABLE}', CASE WHEN @Kind = 'I' THEN N'{PER}INVOICE' ELSE N'{PER}STFICHE' END);
+    EXEC dbo.sp_LogoPrepareSql @Sql OUTPUT;
+    EXEC sys.sp_executesql @Sql, N'@Prefix nvarchar(10)', @Prefix;
+END
+GO
+CREATE OR ALTER PROCEDURE dbo.sp_LogoGetFiche
+    @FicheNo nvarchar(50),
+    @TrCode  int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Sql nvarchar(max) = N'
+        SELECT [LOGICALREF], [CANCELLED] FROM {PER}STFICHE
+        WHERE [FICHENO] COLLATE DATABASE_DEFAULT = @FicheNo COLLATE DATABASE_DEFAULT AND [TRCODE] = @TrCode;';
+    EXEC dbo.sp_LogoPrepareSql @Sql OUTPUT;
+    EXEC sys.sp_executesql @Sql, N'@FicheNo nvarchar(50), @TrCode int', @FicheNo, @TrCode;
+END
+GO
+CREATE OR ALTER PROCEDURE dbo.sp_LogoGetFicheLines
+    @FicheRef int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Sql nvarchar(max) = N'
+        SELECT [STFICHELNNO], [LOGICALREF] FROM {PER}STLINE
+        WHERE [STFICHEREF] = @FicheRef AND [LINETYPE] IN (0, 1) AND [CANCELLED] = 0;';
+    EXEC dbo.sp_LogoPrepareSql @Sql OUTPUT;
+    EXEC sys.sp_executesql @Sql, N'@FicheRef int', @FicheRef;
+END
+GO
+-- Main unit code of an item.
+CREATE OR ALTER PROCEDURE dbo.sp_LogoGetItemUnits
+    @ItemCode nvarchar(50)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Sql nvarchar(max) = N'
+        SELECT TOP 1 u.[CODE] FROM {FIRM}ITEMS i
+        INNER JOIN {FIRM}UNITSETL u ON u.[UNITSETREF] = i.[UNITSETREF] AND u.[MAINUNIT] = 1
+        WHERE i.[CODE] = @ItemCode;';
+    EXEC dbo.sp_LogoPrepareSql @Sql OUTPUT;
+    EXEC sys.sp_executesql @Sql, N'@ItemCode nvarchar(50)', @ItemCode;
+END
+GO
+CREATE OR ALTER PROCEDURE dbo.sp_LogoGetWarehouseDivision
+    @Warehouse int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Firm int, @Sql nvarchar(max) = N'
+        SELECT [DIVISNR] FROM {DB}[L_CAPIWHOUSE] WHERE [FIRMNR] = @Firm AND [NR] = @Warehouse;';
+    EXEC dbo.sp_LogoPrepareSql @Sql OUTPUT, @Firm OUTPUT;
+    EXEC sys.sp_executesql @Sql, N'@Firm int, @Warehouse int', @Firm, @Warehouse;
+END
+GO
+PRINT 'Logo procedures created.';
+GO
+-- B. Cleanup: an object is skipped when something outside this list still references it.
+SET NOCOUNT ON;
+DECLARE @Drop TABLE (Name sysname NOT NULL PRIMARY KEY);
+INSERT INTO @Drop (Name) VALUES
+    (N'sp_UserInsertUpdate'), (N'sp_UserDelete'), (N'sp_UserStatus'), (N'sp_changeUserPassword'),
+    (N'sp_SharingHeadersInsertUpdate'), (N'sp_SharingLinesInsert'), (N'sp_SharingDelete'),
+    (N'fn_getSharingLines'), (N'fn_getUserPermissions'),
+    (N'fn_GetRegistrationDataForUser'), (N'fn_GetRegistrationDataForSharing'),
+    (N'sp_getSharingReport_old'), (N'sp_getSharingReportOld'), (N'sp_getSharingReportisleyen15082025'),
+    (N'sp_getUnsharedFichesOld');
+
+DECLARE @name sysname, @id int, @type char(2), @sql nvarchar(400), @blockers nvarchar(max);
+DECLARE c CURSOR LOCAL FAST_FORWARD FOR
+    SELECT d.Name, o.object_id, o.type
+    FROM @Drop d
+    JOIN sys.objects o ON o.schema_id = SCHEMA_ID(N'dbo') AND o.name = d.Name;
+OPEN c;
+FETCH NEXT FROM c INTO @name, @id, @type;
+WHILE @@FETCH_STATUS = 0
+BEGIN
+    SET @blockers = NULL;
+    SELECT @blockers = STRING_AGG(CONVERT(nvarchar(max), OBJECT_NAME(e.referencing_id)), N', ')
+    FROM sys.sql_expression_dependencies e
+    WHERE e.referenced_id = @id
+      AND OBJECT_NAME(e.referencing_id) NOT IN (SELECT Name FROM @Drop);
+
+    IF @blockers IS NOT NULL
+        PRINT N'SKIPPED  dbo.' + @name + N' - still referenced by: ' + @blockers;
+    ELSE
+    BEGIN
+        SET @sql = CASE
+            WHEN @type = 'P' THEN N'DROP PROCEDURE [dbo].' + QUOTENAME(@name)
+            WHEN @type IN ('FN', 'IF', 'TF') THEN N'DROP FUNCTION [dbo].' + QUOTENAME(@name) END;
+        EXEC sys.sp_executesql @sql;
+        PRINT N'DROPPED  dbo.' + @name;
+    END
+    FETCH NEXT FROM c INTO @name, @id, @type;
+END
+CLOSE c;
+DEALLOCATE c;
+GO
+-- Unused user types (DROP TYPE fails by itself if a column or parameter still uses one).
+DROP TYPE IF EXISTS dbo.nvarchar_barkodstr;
+DROP TYPE IF EXISTS dbo.nvarchar_belgeno;
+DROP TYPE IF EXISTS dbo.nvarchar_evrakseri;
+DROP TYPE IF EXISTS dbo.nvarchar_maxhesapisimno;
+GO
+PRINT 'Cleanup finished.';
+GO
+PRINT '== 10. SharingLines: room for Logo qaime numbers ==';
+GO
+IF EXISTS (SELECT 1 FROM sys.columns
+           WHERE object_id = OBJECT_ID(N'dbo.SharingLines') AND name = N'shl_fiche_series'
+             AND max_length > 0 AND max_length < 40) -- bytes: 40 = nvarchar(20)
+    ALTER TABLE dbo.SharingLines ALTER COLUMN shl_fiche_series nvarchar(20) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL;
+GO
 PRINT 'Upgrade finished.';
 GO

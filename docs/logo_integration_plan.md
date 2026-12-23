@@ -248,3 +248,7 @@ Implemented in `LogoDeliveryService.CancelAsync` (status 4, or status 3 with not
 ## 18. Logo numbering option (2026-12-22)
 
 If the Logo document series in dbor settings is empty or `~`, dapi sends number `~` and Logo numbers the invoice and transfer slips itself. Built, not live-tested.
+
+## 19. Logo reads moved to stored procedures (2026-12-23)
+
+The open SQL in C# described above now lives in `sp_Logo*` procedures (section 9 of `docs/sql/00_full_upgrade.sql`); change queries there. The script was run on the local DB. The old `OPTION (HASH JOIN)` made the Logo sharing report always fail; it is removed. Not tested end to end.

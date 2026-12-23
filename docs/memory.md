@@ -10,4 +10,4 @@ Keep this file as an index only. Put details in the sub-files below; split furth
 - [PlanFordapp.md](PlanFordapp.md) - dapp mobile cleanup plan and phases (in progress)
 - [PlanForLObjectServices.md](PlanForLObjectServices.md) - our generic Logo LObjects web service (in progress)
 - [RemainingWork.md](RemainingWork.md) - open tasks after dbor was finished (continue from there)
-- [sql/00_full_upgrade.sql](sql/00_full_upgrade.sql) - ONE idempotent DB upgrade script (old server -> current version)
+- [sql/00_full_upgrade.sql](sql/00_full_upgrade.sql) - ONE idempotent DB upgrade script (old server -> current version); [sql/full_install.sql](sql/full_install.sql) - new empty installation

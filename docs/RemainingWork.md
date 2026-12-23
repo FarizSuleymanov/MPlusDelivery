@@ -18,6 +18,8 @@ DB changes: run `docs/sql/00_full_upgrade.sql` on any server with the old versio
 - Set `Cors:AllowedOrigins` on the server if cross-origin access is ever needed; set `ForwardedHeaders:Enabled=true` only if dapi sits behind a proxy.
 - Dev connection string in dapi `appsettings.json` uses `Server=.`; production uses its own server (the committed file keeps the original value).
 
+- Logo sharings: the 6-character series limit is fixed (dapi validation + section 10 of `sql/00_full_upgrade.sql`, run on the local DB 2026-12-23). Saving a sharing with Logo qaimes is still to be tested end to end.
+
 ## 3. Mobile app (dapp)
 - Migrate the mobile app to the new login `api/v1/Auth/*` (refresh token flow), then retire `Tokens/GetToken`.
 - Replace the app logo/icon with the M+ logo (same as dbor `public/logo.png`).
@@ -37,4 +39,4 @@ Done: new login (api/v1/Auth/mobile/*), ApiClient/AuthService layer, backoffice/
 Open: Android device test (docs/DeviceTestChecklist.md); deploy dapi (mobile endpoints) BEFORE distributing the new APK; legacy Tokens/GetToken + GetLicToken REMOVED from dapi (2026-12-19, user decision; old app versions stop working; legacy `Users/ChangePassword` still exists); test driver `drv_it_test` (in DB) must be removed; login rate limit raised to 60/min/IP; Android allows cleartext http (server is http for now).
 - 2026-12-19 device test (Android, real phone, published dapi): login OK (user confirmed). The remaining checklist items (docs/DeviceTestChecklist.md) will be tested by the user later; recorded as OK for now. Still open: remove test driver `drv_it_test`, commit dapp + dapi changes.
 
-- [x] Map screen (dbor `/map`) + DriverLocations: code done, DB script `sql/08_driver_locations.sql` must be run and tested on a real device/server.
+- [x] Map screen (dbor `/map`) + DriverLocations: code done, DB script (section 6 of `sql/00_full_upgrade.sql`) must be run and tested on a real device/server.
