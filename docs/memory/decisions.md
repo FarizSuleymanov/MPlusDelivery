@@ -56,3 +56,4 @@
 - Print forms: a popup on the sharing list asks for the car (or all cars) before the form opens; font is Tahoma.
 - Driver capacity (kg) and max order count are plain text inputs (no spinner / wheel changes).
 - 2026-12-23: role 3 "Reports" (dbor): only Map and Report (incl. Excel and photos), landing page Report; data limited by the user's workplace ("all" = everything), warehouse ignored. Mobile is drivers only, now also enforced by dapi `mobile/login` and `mobile/refresh`.
+- 2026-12-23: driver session ends 12 h after login (dapi AuthService.DriverSessionHours, refresh does not extend it; web users keep 7 days sliding). dapp "Yadda saxla" keeps user name and password in secure storage. Fiche number 0 (Logo) hides the "Sira" column and labels the series as "Nomre".

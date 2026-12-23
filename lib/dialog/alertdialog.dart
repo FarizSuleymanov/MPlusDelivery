@@ -23,16 +23,16 @@ class ShowAlertDialog {
           ),
           actions: <Widget>[
             TextButton(
+              child: const Text('Xeyr'),
+              onPressed: () {
+                Navigator.of(context).pop();
+              },
+            ),
+            TextButton(
               child: const Text('Bəli'),
               onPressed: () {
                 Navigator.of(context).pop();
                 onPressedYes();
-              },
-            ),
-            TextButton(
-              child: const Text('Xeyr'),
-              onPressed: () {
-                Navigator.of(context).pop();
               },
             ),
           ],

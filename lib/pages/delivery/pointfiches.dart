@@ -29,6 +29,9 @@ class _PointFichesState extends State<PointFiches> {
   List<Fiche> listFiches = [];
   String loadingLabel = 'Yenilənilir...';
 
+  /// Logo lists have no "Sıra": every number is 0.
+  bool get hasRowNumbers => listFiches.any((f) => f.number != 0);
+
   Future<void> getPointFiches() async {
     if (!mounted) return;
     setState(() {
@@ -219,12 +222,14 @@ class _PointFichesState extends State<PointFiches> {
                     child: Text(fiche.series, style: textStyle),
                   ),
                 ),
-                const SizedBox(height: 40, child: VerticalDivider()),
-                Expanded(
-                  child: Center(
-                    child: Text(fiche.number.toString(), style: textStyle),
+                if (hasRowNumbers) ...[
+                  const SizedBox(height: 40, child: VerticalDivider()),
+                  Expanded(
+                    child: Center(
+                      child: Text(fiche.number.toString(), style: textStyle),
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 40, child: VerticalDivider()),
                 Expanded(
                   child: Center(
@@ -267,7 +272,7 @@ class _PointFichesState extends State<PointFiches> {
                             borderRadius: BorderRadius.circular(15)),
                         child: Column(
                           children: [
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.all(8.0),
                               child: IntrinsicHeight(
                                 child: Row(
@@ -275,7 +280,7 @@ class _PointFichesState extends State<PointFiches> {
                                     Expanded(
                                       child: Center(
                                         child: Text(
-                                          'Seriya',
+                                          hasRowNumbers ? 'Seriya' : 'Nömrə',
                                           style: TextStyle(
                                               fontWeight: FontWeight.bold,
                                               fontSize: 16),

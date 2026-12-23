@@ -88,7 +88,7 @@ class _FicheImagesState extends State<FicheImages> {
                     padding: const EdgeInsets.all(8.0),
                     child: Center(
                         child: Text(
-                      'Seriya: ${widget.fiche.series} Sıra: ${widget.fiche.number}',
+                      widget.fiche.title,
                       style: const TextStyle(
                           fontWeight: FontWeight.bold, fontSize: 18),
                       textAlign: TextAlign.center,

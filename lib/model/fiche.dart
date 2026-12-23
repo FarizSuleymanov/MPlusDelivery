@@ -6,6 +6,11 @@ List<Fiche> ficheFromJson(dynamic json) => json is List
     : <Fiche>[];
 
 class Fiche {
+  /// Logo qaimes have only a number (kept in [series]); [number] is then 0.
+  String get title => number == 0
+      ? 'Nömrə: $series'
+      : 'Seriya: $series Sıra: $number';
+
   int ficheType;
   String sharingLineGuid;
   String series;

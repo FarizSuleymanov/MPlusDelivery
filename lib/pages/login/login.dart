@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../core/api_exception.dart';
+import '../../core/credential_store.dart';
 import '../../core/server_config.dart';
 import '../../core/services.dart';
 import '../../theme/styles.dart';
@@ -17,6 +18,8 @@ class Login extends StatefulWidget {
 class _LoginState extends State<Login> {
   final txtUsername = TextEditingController();
   final txtPassword = TextEditingController();
+  static const credentials = CredentialStore();
+  bool rememberMe = false;
   String version = '';
   bool isLoading = true; // initial session check
   bool isBusy = false; // login request in flight
@@ -48,6 +51,13 @@ class _LoginState extends State<Login> {
       Navigator.pushReplacementNamed(context, '/delivery');
       return;
     }
+    final saved = await credentials.read();
+    if (!mounted) return;
+    if (saved != null) {
+      txtUsername.text = saved.userName;
+      txtPassword.text = saved.password;
+      rememberMe = true;
+    }
     setState(() {
       version = info.version;
       isLoading = false;
@@ -66,6 +76,14 @@ class _LoginState extends State<Login> {
     setState(() => isBusy = true);
     try {
       await Services.auth.login(user, pass);
+      try {
+        rememberMe
+            ? await credentials.write(user, pass)
+            : await credentials.clear();
+      } catch (e) {
+        // Signing in matters more than remembering the fields.
+        debugPrint('Saving the login failed: $e');
+      }
       if (!mounted) return;
       Navigator.pushReplacementNamed(context, '/delivery');
     } on ApiException catch (e) {
@@ -153,7 +171,20 @@ class _LoginState extends State<Login> {
                               'Şifrənizi daxil edin',
                               false,
                               true),
-                          const SizedBox(height: 25),
+                          Material(
+                            type: MaterialType.transparency,
+                            child: CheckboxListTile(
+                              value: rememberMe,
+                              onChanged: (value) {
+                                setState(() => rememberMe = value ?? false);
+                                if (!rememberMe) credentials.clear();
+                              },
+                              title: const Text('Yadda saxla'),
+                              controlAffinity: ListTileControlAffinity.leading,
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
