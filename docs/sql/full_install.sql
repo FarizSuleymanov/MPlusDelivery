@@ -670,6 +670,7 @@ BEGIN
     SET @Sql = REPLACE(@Sql, N'{DB}', @Root);
     SET @Sql = REPLACE(@Sql, N'{FIRM}', @FirmPrefix);
     SET @Sql = REPLACE(@Sql, N'{PER}', @FirmPrefix + FORMAT(@Period, '00') + N'_');
+    SET @Sql = REPLACE(@Sql, N'{LV}', @Root + N'LV_' + FORMAT(@Firm, '000') + N'_' + FORMAT(@Period, '00') + N'_');
 END
 GO
 
@@ -689,7 +690,8 @@ BEGIN
 END
 GO
 
--- Stock of one warehouse: SUM(STINVTOT.ONHAND) per item (only > 0), in the item's main unit.
+-- Stock of one warehouse: SUM(ONHAND) of the Logo view LV_fff_pp_GNTOTST per item (only > 0), in the item's main unit.
+-- The Logo database needs that view and the indexed views LV_fff_pp_STINVTOT_V1..V5 under it.
 CREATE   PROCEDURE dbo.sp_LogoGetCarStock
     @Warehouse int
 AS
@@ -697,7 +699,7 @@ BEGIN
     SET NOCOUNT ON;
     DECLARE @Sql nvarchar(max) = N'
         SELECT i.[CODE], i.[NAME], q.[Qty], ISNULL(u.[NAME], '''') AS Unit
-        FROM (SELECT t.[STOCKREF], SUM(t.[ONHAND]) AS Qty FROM {PER}STINVTOT t WHERE t.[INVENNO] = @Warehouse
+        FROM (SELECT t.[STOCKREF], SUM(t.[ONHAND]) AS Qty FROM {LV}GNTOTST t WHERE t.[INVENNO] = @Warehouse
               GROUP BY t.[STOCKREF] HAVING SUM(t.[ONHAND]) > 0) q
         INNER JOIN {FIRM}ITEMS i ON i.[LOGICALREF] = q.[STOCKREF]
         LEFT JOIN {FIRM}UNITSETL u ON u.[UNITSETREF] = i.[UNITSETREF] AND u.[MAINUNIT] = 1
