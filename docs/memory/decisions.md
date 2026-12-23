@@ -55,3 +55,4 @@
 - Auto distribution keeps all qaimes of one client code on one car (the car already carrying that client wins), splitting over as few cars as possible only when no car can take them all. Each qaime still counts as one order. Branches have their own client codes.
 - Print forms: a popup on the sharing list asks for the car (or all cars) before the form opens; font is Tahoma.
 - Driver capacity (kg) and max order count are plain text inputs (no spinner / wheel changes).
+- 2026-12-23: role 3 "Reports" (dbor): only Map and Report (incl. Excel and photos), landing page Report; data limited by the user's workplace ("all" = everything), warehouse ignored. Mobile is drivers only, now also enforced by dapi `mobile/login` and `mobile/refresh`.

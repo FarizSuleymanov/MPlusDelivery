@@ -3,7 +3,7 @@
 Server `.` (local), DB `MPlusDelivery1`, key `Unitrade1` in dapi appsettings. No FKs, no views, no triggers. Orders/stock/clients come from external Mikro ERP DB via fn_Mikro*/fn_Get* functions.
 
 ## Tables
-- Users (16 rows): usr_guid PK, usr_name, usr_fullname, usr_pass varchar(70), usr_roll tinyint (0 Admin, 1 Logistics, 2 Driver), usr_status bit, usr_carnumber, usr_warehouse, usr_return_warehouse, usr_regioncode, create/update user+date.
+- Users (16 rows): usr_guid PK, usr_name, usr_fullname, usr_pass varchar(70), usr_roll tinyint (0 Admin, 1 Logistics, 2 Driver, 3 Reports), usr_status bit, usr_carnumber, usr_warehouse, usr_return_warehouse, usr_regioncode, create/update user+date.
 - UserPermissions (32): key/value (ups_name/ups_value); only RouteOrderFirstDate/RouteOrderLastDate.
 - SharingHeaders (627): shh_guid PK, shh_code, shh_description, shh_date, audit columns.
 - SharingLines (44k): no PK, no index. Columns: shl_header_guid, shl_car_guid, client code/desc/lat/long, fiche series/number/total/weight, shl_status, shl_distance, shl_completion_type, shl_fiche_type, audit columns.

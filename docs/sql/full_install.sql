@@ -35,7 +35,7 @@ CREATE TABLE dbo.Users(
     usr_name             nvarchar(50)     NOT NULL,
     usr_fullname         nvarchar(50)     NOT NULL,
     usr_pass             varchar(70)      NULL,
-    usr_roll             tinyint          NOT NULL, -- 0 administrator, 1 logistics, 2 driver
+    usr_roll             tinyint          NOT NULL, -- 0 administrator, 1 logistics, 2 driver, 3 reports
     usr_carnumber        varchar(50)      NULL,
     usr_warehouse        int              NULL,
     usr_regioncode       nvarchar(50)     NULL,

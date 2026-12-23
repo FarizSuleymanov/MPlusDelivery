@@ -165,6 +165,11 @@ class AuthService {
           'İstifadəçi və ya şifrə yanlışdır!',
           statusCode: 401);
     }
+    if (res.statusCode == 403 && loginCall) {
+      throw ApiException(ApiErrorKind.forbidden,
+          'Bu tətbiq yalnız sürücülər üçündür!',
+          statusCode: 403);
+    }
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw ApiException.fromResponse(res.statusCode, res.body);
     }
