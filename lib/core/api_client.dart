@@ -23,8 +23,10 @@ class ApiClient {
   final Duration timeout;
 
   /// [path] is relative to `{server}/api/`, e.g. `LocationPoints/GetOrderReport`.
-  Future<dynamic> post(String path, [Map<String, dynamic>? body]) async {
-    final res = await _send('POST', path, body ?? const {});
+  /// [timeout] overrides the default for calls that are known to be slow.
+  Future<dynamic> post(String path,
+      [Map<String, dynamic>? body, Duration? timeout]) async {
+    final res = await _send('POST', path, body ?? const {}, timeout);
     return _decode(res);
   }
 
@@ -38,7 +40,8 @@ class ApiClient {
     return jsonDecode(utf8.decode(res.bodyBytes));
   }
 
-  Future<http.Response> _send(String method, String path, Map<String, dynamic>? body) async {
+  Future<http.Response> _send(String method, String path, Map<String, dynamic>? body,
+      [Duration? limit]) async {
     final base = await _serverUrl();
     final uri = Uri.parse('$base/api/$path');
     for (var attempt = 0;; attempt++) {
@@ -52,7 +55,7 @@ class ApiClient {
         final req = method == 'GET'
             ? _client.get(uri, headers: headers)
             : _client.post(uri, headers: headers, body: jsonEncode(body));
-        res = await req.timeout(timeout);
+        res = await req.timeout(limit ?? timeout);
       } on TimeoutException {
         throw ApiException.timeout();
       } catch (_) {

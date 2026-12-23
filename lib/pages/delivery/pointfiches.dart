@@ -79,15 +79,17 @@ class _PointFichesState extends State<PointFiches> {
     if (!mounted) return;
     if (result) {
       ReturnMessages(context).showSnackBar(successText, 1);
-      await getPointFiches();
     } else {
       ReturnMessages(context)
           .showSnackBar('Xəta baş verdi. Yenidən yoxlayın!', 0);
     }
+    // Reload after a failure too: the server may have saved the fiche anyway,
+    // and [prepare] has already changed the local copy.
+    await getPointFiches();
     if (!mounted) return;
     setState(() {
       // Stay on the loading screen only if the screen is about to close.
-      isLoading = result && listFiches.isEmpty;
+      isLoading = listFiches.isEmpty;
       loadingLabel = 'Yenilənilir...';
     });
   }

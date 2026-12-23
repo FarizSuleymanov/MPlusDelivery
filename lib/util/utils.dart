@@ -148,7 +148,10 @@ class Utils {
       if (pos != null) 'longitude': pos.longitude,
     };
     try {
-      await Services.api.post('LocationPoints/SaveFiche', body);
+      // dapi writes the Logo documents before answering and waits up to 150 s
+      // for them, so the app must not give up earlier.
+      await Services.api.post(
+          'LocationPoints/SaveFiche', body, const Duration(seconds: 180));
     } catch (e) {
       reportError(context, e);
       return false;
