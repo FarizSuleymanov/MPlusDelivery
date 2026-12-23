@@ -53,7 +53,7 @@ Decisions (from user):
 - A user has **exactly one** choice: one workplace or All (changed 2026-12-23; before it could be several). Table `dbo.UserWorkplaces(usr_guid, wp_no)` (idempotent, also added to `docs/sql/00_full_upgrade.sql`). A `-1` row = all workplaces.
 - Drivers: at least one real workplace is **mandatory** (not -1). Default for non-driver users: -1.
 - A user with a specific workplace sees and distributes only that division's cars and qaimes, plus its warehouses (warehouses by `L_CAPIWHOUSE.DIVISNR`). Cars are matched through the driver's workplace (`IDriverScope` in dapi): driver list, sharing edit/save/distribute, car stock and transfers, map, report. A driver without a workplace is hidden from such users. In a saved sharing, cars of another workplace keep their lines but receive no new ones.
-- Warehouse coordinates (added 2026-12-23): `Settings` rows `DepotLocation` (general) and `DepotLocation.{workplace}`, value `latitude,longitude`; edited on the dbor settings screen, read by `api/v1/depots`. Auto distribution starts each car at its workplace depot (else the general one, else the centre of the qaimes). The sharing editor has car-map and all-cars-map tabs (read-only, points only).
+- Warehouse coordinates (added 2026-12-23): `Settings` rows `DepotLocation` (general) and `DepotLocation.{workplace}`, value `latitude,longitude`; edited on the dbor settings screen, read by `api/v1/depots`. Auto distribution does not use depots (see 12.2); they are shown on the maps. The sharing editor has car-map and all-cars-map tabs (read-only, points only).
 - Enforced server-side in queries/API, not only in UI. dbor users screen has a single select (the phase 1 query; "All" = -1, not offered for drivers).
 
 ## 6. Phases (one query each - review one by one)
@@ -182,7 +182,9 @@ Questions to agree before coding:
 5. Removed/reduced quantity is moved from the dispatch `SOURCEINDEX` warehouse to the car warehouse; when both are the same warehouse the goods simply stay in the car (no transfer).
 6. Full cancel: the dispatch is cancelled through LObject and, as for deleted lines, the goods are transferred to the car warehouse (same principle). Cancelled qaimes are not shown (already filtered by `CANCELLED=0`).
 
-### 12.2 Distribution implemented (decision: option A, Google OR-Tools in-process)
+### 12.2 Distribution implemented (area clustering, in-process)
+
+**Changed 2026-12-23:** the OR-Tools routing model (scattered cars) was replaced by k-means area clustering in `DistributionService`; `Google.OrTools` removed. Depots are ignored. Limits are **soft**: a full car is skipped only if a car with room is at most 3 km farther (`OverflowToleranceMetres`); dbor marks over-limit cars red and logistics moves the excess manually. All selected cars get an area (no count balancing). `carLoads[].locations` sends clients already on a car so its area grows around them. Only unplaced reason: `noLocation`. `GET api/v1/drivers` also returns `capacityKg`, `maxOrders`. The three bullets below describe the old model.
 
 - dapi: NuGet `Google.OrTools` (Service project), `DistributionService` (`IDistributionRepo`), endpoint `POST api/v1/sharings/distribute` (same auth as the other sharing write endpoints). Input: qaimes `{key, latitude, longitude, weight}` + car guids; car weight capacity (`usr_capacity_kg`) and max orders (`usr_max_orders`) are read from the driver cards. Output per qaime: `carGuid` or `reason` (`noLocation`, `tooHeavy`, `noCapacity`) -- a suggestion only, nothing saved. No external service is called, no client names/codes are used.
 - Model: capacitated vehicle routing, depot = centroid of the points, haversine distances, weight dimension (kg x 100), order-count dimension (+ mild balancing), unplaced qaimes allowed at a high penalty, time limit 3 s + 1 s per 100 qaimes (max 20 s). Cars without capacity/max orders are treated as unlimited.
