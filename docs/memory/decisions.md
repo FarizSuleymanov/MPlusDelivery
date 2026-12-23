@@ -50,3 +50,8 @@
 - 2026-12-19: legacy Tokens/GetToken + GetLicToken removed from dapi, login limit 60/min, Android cleartext http allowed (server is http for now), locations status reset now excludes the acted-on point. dapi published by the user; on a real Android phone the new login works (user confirmed). Rest of the device checklist: user will test later, accepted as OK. Nothing committed yet.
 - 2026-12-23: dapi moved to .NET 10 (JwtBearer 10.0.16, pubxml net10.0, Dockerfile 10.0). Build OK; local smoke OK (Swagger, 401/403, read-only v1 GETs). Login/refresh not tested, publish is done by the user. NuGet audit: AutoMapper 13.0.1 and transitive Microsoft.Bcl.Cryptography 10.0.2 flagged high.
 - 2026-12-23: dbor sharing list row menu prints two A4 forms, one per car on a new page: loading sheet (goods per warehouse, sales qaimes only, Logo only, `GET api/v1/sharings/{guid}/loading-sheet`, proc `sp_LogoGetLoadingSheet`) and route sheet (clients; returns listed with a note, not totalled). Number = sharing code, qaime numbers (not invoices), no region field. Not committed; proc created on the local DB (2026-12-23), not on the server yet (run it before deploying dapi).
+
+## 2026-12-23 dbor follow-ups
+- Auto distribution keeps all qaimes of one client code on one car (the car already carrying that client wins), splitting over as few cars as possible only when no car can take them all. Each qaime still counts as one order. Branches have their own client codes.
+- Print forms: a popup on the sharing list asks for the car (or all cars) before the form opens; font is Tahoma.
+- Driver capacity (kg) and max order count are plain text inputs (no spinner / wheel changes).
