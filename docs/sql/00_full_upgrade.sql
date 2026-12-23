@@ -576,5 +576,35 @@ IF EXISTS (SELECT 1 FROM sys.columns
              AND max_length > 0 AND max_length < 40) -- bytes: 40 = nvarchar(20)
     ALTER TABLE dbo.SharingLines ALTER COLUMN shl_fiche_series nvarchar(20) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL;
 GO
+PRINT '== 11. Logo loading sheet ==';
+GO
+-- Loading sheet of a sharing: goods per car and warehouse, summed by item and unit (sales qaimes only; promo lines included).
+-- A qaime that is not found in Logo comes back as a row with MissingFiche filled.
+CREATE OR ALTER PROCEDURE dbo.sp_LogoGetLoadingSheet
+    @SharingGuid uniqueidentifier
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DECLARE @Firm int, @Sql nvarchar(max) = N'
+        SELECT shl.[shl_car_guid] AS CarGuid, f.[SOURCEINDEX] AS WarehouseNo, w.[NAME] AS WarehouseName,
+               x.[CODE] AS ItemCode, x.[NAME] AS ItemName, x.[Unit], SUM(x.[AMOUNT]) AS Amount,
+               CASE WHEN f.[LOGICALREF] IS NULL THEN shl.[shl_fiche_series] END AS MissingFiche
+        FROM [dbo].[SharingLines] shl
+        LEFT JOIN {PER}STFICHE f ON f.[FICHENO] COLLATE DATABASE_DEFAULT = shl.[shl_fiche_series] COLLATE DATABASE_DEFAULT
+                                AND f.[TRCODE] = 8 AND f.[CANCELLED] = 0
+        LEFT JOIN {DB}[L_CAPIWHOUSE] w ON w.[FIRMNR] = @Firm AND w.[NR] = f.[SOURCEINDEX]
+        OUTER APPLY (SELECT i.[CODE], i.[NAME], ISNULL(u.[CODE], '''') AS [Unit], l.[AMOUNT]
+                     FROM {PER}STLINE l
+                     INNER JOIN {FIRM}ITEMS i ON i.[LOGICALREF] = l.[STOCKREF]
+                     LEFT JOIN {FIRM}UNITSETL u ON u.[LOGICALREF] = l.[UOMREF]
+                     WHERE l.[STFICHEREF] = f.[LOGICALREF] AND l.[LINETYPE] IN (0, 1) AND l.[CANCELLED] = 0) x
+        WHERE shl.[shl_header_guid] = @SharingGuid AND shl.[shl_fiche_type] = 1 AND ISNULL(shl.[shl_status], 0) NOT IN (4, 5)
+        GROUP BY shl.[shl_car_guid], f.[SOURCEINDEX], w.[NAME], x.[CODE], x.[NAME], x.[Unit],
+                 CASE WHEN f.[LOGICALREF] IS NULL THEN shl.[shl_fiche_series] END
+        ORDER BY CarGuid, WarehouseNo, ItemCode;';
+    EXEC dbo.sp_LogoPrepareSql @Sql OUTPUT, @Firm OUTPUT;
+    EXEC sys.sp_executesql @Sql, N'@Firm int, @SharingGuid uniqueidentifier', @Firm, @SharingGuid;
+END
+GO
 PRINT 'Upgrade finished.';
 GO
