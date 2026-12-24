@@ -127,6 +127,7 @@ class _LocationsState extends State<Locations> {
       listenable: controller,
       builder: (context, _) => !controller.isLoading
           ? Scaffold(
+              backgroundColor: Colors.transparent,
               floatingActionButton: FloatingActionButton(
                 onPressed: () =>
                     controller.getSortedPoints(1, refreshSettings: true),

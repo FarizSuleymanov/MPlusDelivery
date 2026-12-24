@@ -12,3 +12,4 @@ Keep this file as an index only. Put details in the sub-files below; split furth
 - [PlanForLObjectServices.md](PlanForLObjectServices.md) - our generic Logo LObjects web service (in progress)
 - [RemainingWork.md](RemainingWork.md) - open tasks after dbor was finished (continue from there)
 - [sql/00_full_upgrade.sql](sql/00_full_upgrade.sql) - ONE idempotent DB upgrade script (old server -> current version); [sql/full_install.sql](sql/full_install.sql) - new empty installation
+- [design.md](memory/design.md) - dapp look follows MPlus Pro 3; no dark mode; icon

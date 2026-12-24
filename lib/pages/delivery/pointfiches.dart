@@ -1,3 +1,5 @@
+import '../../widgets/app_bar_parts.dart';
+import '../../widgets/app_background.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:mplusdelivery/pages/delivery/fichedetail.dart';
@@ -128,7 +130,8 @@ class _PointFichesState extends State<PointFiches> {
         context,
         'Təsdiq',
         '${fiche.title} növbəti günə ötürülsün?',
-        () => _saveAndReload(fiche, 5, 'Ötürülür...', 'Qaimə növbəti günə ötürüldü!', () {
+        () => _saveAndReload(
+                fiche, 5, 'Ötürülür...', 'Qaimə növbəti günə ötürüldü!', () {
               fiche.pointFicheDetails = [];
             }),
         yes: 'Ötür',
@@ -221,9 +224,11 @@ class _PointFichesState extends State<PointFiches> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return AppBackground(
+        child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('Qaimələr'),
+        title: const AppTitle('Qaimələr'),
       ),
       body: !isLoading
           ? Column(
@@ -250,6 +255,6 @@ class _PointFichesState extends State<PointFiches> {
               ],
             )
           : Center(child: Widgets().setLoading(loadingLabel)),
-    );
+    ));
   }
 }

@@ -15,7 +15,7 @@ Point point({bool passed = false}) => Point(
     hasPassedFiche: passed);
 
 void main() {
-  for (final theme in [AppTheme.light, AppTheme.dark]) {
+  for (final theme in [AppTheme.light]) {
     testWidgets('shows name, distance and badge (${theme.brightness.name})',
         (tester) async {
       await tester.pumpWidget(MaterialApp(

@@ -63,7 +63,7 @@ class ReturnMessages {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 22,
-                              fontFamily: 'poppins_semibold',
+                              fontWeight: FontWeight.w600,
                               color: textColor,
                               decoration: TextDecoration.none,
                             ),

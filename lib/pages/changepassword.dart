@@ -1,3 +1,5 @@
+import '../widgets/app_bar_parts.dart';
+import '../widgets/app_background.dart';
 import 'package:material_ui/material_ui.dart';
 import '../core/api_exception.dart';
 import '../core/services.dart';
@@ -107,60 +109,64 @@ class _ChangePasswordState extends State<ChangePassword> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text("Şifrə dəyişdirilməsi")),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                PasswordField(
-                  controller: txtOldPassword,
-                  label: 'Köhnə şifrə',
-                  maxLength: 25,
-                  textInputAction: TextInputAction.next,
+    return AppBackground(
+        asset: AppBackground.settings,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(title: const AppTitle("Şifrə dəyişdirilməsi")),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PasswordField(
+                      controller: txtOldPassword,
+                      label: 'Köhnə şifrə',
+                      maxLength: 25,
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: 12),
+                    PasswordField(
+                      controller: txtNewPassword,
+                      label: 'Yeni şifrə',
+                      maxLength: 25,
+                      textInputAction: TextInputAction.next,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 12),
+                    PasswordField(
+                      controller: txtNewControlPassword,
+                      label: 'Təkrar şifrə',
+                      maxLength: 25,
+                      textInputAction: TextInputAction.done,
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => changePassword(),
+                    ),
+                    const SizedBox(height: 12),
+                    for (final (text, met) in ChangePassword.rules(
+                        txtNewPassword.text, txtNewControlPassword.text))
+                      _rule(text, met),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52)),
+                      onPressed: isBusy ? null : changePassword,
+                      child: isBusy
+                          ? const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(strokeWidth: 3))
+                          : const Text('Dəyişdir',
+                              style: TextStyle(fontSize: 18)),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                PasswordField(
-                  controller: txtNewPassword,
-                  label: 'Yeni şifrə',
-                  maxLength: 25,
-                  textInputAction: TextInputAction.next,
-                  onChanged: (_) => setState(() {}),
-                ),
-                const SizedBox(height: 12),
-                PasswordField(
-                  controller: txtNewControlPassword,
-                  label: 'Təkrar şifrə',
-                  maxLength: 25,
-                  textInputAction: TextInputAction.done,
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => changePassword(),
-                ),
-                const SizedBox(height: 12),
-                for (final (text, met) in ChangePassword.rules(
-                    txtNewPassword.text, txtNewControlPassword.text))
-                  _rule(text, met),
-                const SizedBox(height: 16),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52)),
-                  onPressed: isBusy ? null : changePassword,
-                  child: isBusy
-                      ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(strokeWidth: 3))
-                      : const Text('Dəyişdir', style: TextStyle(fontSize: 18)),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
-    );
+        ));
   }
 }

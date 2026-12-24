@@ -5,10 +5,17 @@ import '../../core/credential_store.dart';
 import '../../core/server_config.dart';
 import '../../core/services.dart';
 import '../../util/returnmessages.dart';
+import '../../theme/app_colors.dart';
+import '../../widgets/app_background.dart';
+import '../../widgets/app_bar_parts.dart';
 import '../../widgets/password_field.dart';
+import 'splash_view.dart';
 
 class Login extends StatefulWidget {
-  const Login({super.key});
+  const Login({this.minSplash = Duration.zero, super.key});
+
+  /// How long the opening picture stays at least, on app start only.
+  final Duration minSplash;
 
   @override
   State<Login> createState() => _LoginState();
@@ -18,6 +25,7 @@ class _LoginState extends State<Login> {
   final txtUsername = TextEditingController();
   final txtPassword = TextEditingController();
   static const credentials = CredentialStore();
+  static bool _splashShown = false;
   bool rememberMe = false;
   String version = '';
   bool isLoading = true; // initial session check
@@ -37,6 +45,11 @@ class _LoginState extends State<Login> {
   }
 
   Future<void> _init() async {
+    if (!_splashShown && widget.minSplash > Duration.zero) {
+      _splashShown = true;
+      await Future<void>.delayed(widget.minSplash);
+      if (!mounted) return;
+    }
     final info = await PackageInfo.fromPlatform();
     final server = await ServerConfig.read();
     if (!mounted) return;
@@ -96,20 +109,9 @@ class _LoginState extends State<Login> {
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading) return Container();
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = scheme.brightness == Brightness.dark;
-    // Text and icons that sit directly on the background picture.
-    final onImage = isDark ? Colors.white : const Color(0xff24496b);
-    return Container(
-      decoration: BoxDecoration(
-        image: DecorationImage(
-            image: const AssetImage('assets/login.png'),
-            fit: BoxFit.cover,
-            colorFilter: isDark
-                ? const ColorFilter.mode(Color(0xb3000000), BlendMode.darken)
-                : null),
-      ),
+    if (isLoading) return const SplashView();
+    return AppBackground(
+      asset: 'assets/login_background.png',
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
@@ -125,12 +127,27 @@ class _LoginState extends State<Login> {
                     child: IntrinsicHeight(
                       child: Column(
                         children: [
-                          _header(context, onImage),
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: IconButton(
+                                tooltip: 'Nizamlamalar',
+                                onPressed: () =>
+                                    Navigator.pushNamed(context, '/settings'),
+                                icon: const SquareIcon(Icons.settings),
+                              ),
+                            ),
+                          ),
                           const Spacer(),
-                          _form(scheme),
+                          _form(),
                           const Spacer(),
+                          Image.asset('assets/icon_on_login.png', height: 42),
+                          const SizedBox(height: 8),
                           Text(version,
-                              style: const TextStyle(color: Colors.white)),
+                              style: const TextStyle(
+                                  color: Colors.white, fontSize: 14)),
+                          const SizedBox(height: 8),
                         ],
                       ),
                     ),
@@ -144,90 +161,64 @@ class _LoginState extends State<Login> {
     );
   }
 
-  Widget _header(BuildContext context, Color onImage) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget _form() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(35, 16, 16, 16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'M+ Delivery',
-                style: TextStyle(
-                    color: onImage, fontSize: 43, fontWeight: FontWeight.bold),
-              ),
+          const Text('Giriş',
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold)),
+          const SizedBox(height: 20),
+          TextField(
+            controller: txtUsername,
+            autocorrect: false,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(
+              labelText: 'İstifadəçi',
+              prefixIcon: Icon(Icons.person),
             ),
           ),
-          // Filled, so it stays visible on the picture.
-          IconButton.filled(
-            tooltip: 'Nizamlamalar',
-            style: IconButton.styleFrom(
-                backgroundColor: scheme.surface,
-                foregroundColor: scheme.primary),
-            onPressed: () => Navigator.pushNamed(context, '/settings'),
-            icon: const Icon(Icons.settings, size: 30),
+          const SizedBox(height: 15),
+          PasswordField(
+            controller: txtPassword,
+            label: 'Şifrə',
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => login(),
+          ),
+          // Material: the tile paints its ink on it, above the picture.
+          Material(
+            type: MaterialType.transparency,
+            child: CheckboxListTile(
+              value: rememberMe,
+              onChanged: (value) {
+                setState(() => rememberMe = value ?? false);
+                if (!rememberMe) credentials.clear();
+              },
+              title: const Text('Yadda saxla'),
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: EdgeInsets.zero,
+              activeColor: AppColors.loginButton,
+            ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: AppColors.loginButton,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(56)),
+            onPressed: isBusy ? null : login,
+            child: isBusy
+                ? const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 3))
+                : const Text('Daxil ol', style: TextStyle(fontSize: 18)),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _form(ColorScheme scheme) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-      child: Material(
-        color: scheme.surface.withAlpha(235),
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.all(25),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                controller: txtUsername,
-                autocorrect: false,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'İstifadəçi',
-                  prefixIcon: Icon(Icons.person),
-                ),
-              ),
-              const SizedBox(height: 16),
-              PasswordField(
-                controller: txtPassword,
-                label: 'Şifrə',
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => login(),
-              ),
-              CheckboxListTile(
-                value: rememberMe,
-                onChanged: (value) {
-                  setState(() => rememberMe = value ?? false);
-                  if (!rememberMe) credentials.clear();
-                },
-                title: const Text('Yadda saxla'),
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-              ),
-              const SizedBox(height: 8),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52)),
-                onPressed: isBusy ? null : login,
-                child: isBusy
-                    ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 3))
-                    : const Text('Daxil ol', style: TextStyle(fontSize: 20)),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

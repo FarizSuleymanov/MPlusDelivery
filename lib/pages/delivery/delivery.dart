@@ -1,3 +1,5 @@
+import '../../widgets/app_bar_parts.dart';
+import '../../widgets/app_background.dart';
 import 'package:material_ui/material_ui.dart';
 import '../topappbar.dart';
 import 'deliveredpoints.dart';
@@ -41,32 +43,37 @@ class _DeliveryState extends State<Delivery> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return AppBackground(
+        child: Scaffold(
+      backgroundColor: Colors.transparent,
       // Home has its own greeting and account menu.
       appBar: currentPageIndex == 0
           ? null
           : AppBar(
-              title: Text(_titles[currentPageIndex]),
+              title: AppTitle(_titles[currentPageIndex]),
               actions: const [AccountMenu()],
             ),
       bottomNavigationBar: ListenableBuilder(
         listenable: controller,
-        builder: (context, _) => BottomNavigationBar(
-          currentIndex: currentPageIndex,
-          onTap: _select,
-          items: <BottomNavigationBarItem>[
-            const BottomNavigationBarItem(
-                icon: Icon(Icons.home), label: 'Ana səhifə'),
-            BottomNavigationBarItem(
-                icon: Badge(
-                  isLabelVisible: controller.waitingCount > 0,
-                  label: Text('${controller.waitingCount}'),
-                  child: const Icon(Icons.local_shipping),
-                ),
-                label: _titles[1]),
-            BottomNavigationBarItem(
-                icon: const Icon(Icons.check_circle), label: _titles[2]),
-          ],
+        builder: (context, _) => ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          child: BottomNavigationBar(
+            currentIndex: currentPageIndex,
+            onTap: _select,
+            items: <BottomNavigationBarItem>[
+              const BottomNavigationBarItem(
+                  icon: Icon(Icons.home), label: 'Ana səhifə'),
+              BottomNavigationBarItem(
+                  icon: Badge(
+                    isLabelVisible: controller.waitingCount > 0,
+                    label: Text('${controller.waitingCount}'),
+                    child: const Icon(Icons.local_shipping),
+                  ),
+                  label: _titles[1]),
+              BottomNavigationBarItem(
+                  icon: const Icon(Icons.check_circle), label: _titles[2]),
+            ],
+          ),
         ),
       ),
       body: SafeArea(
@@ -83,6 +90,6 @@ class _DeliveryState extends State<Delivery> {
           ],
         ),
       ),
-    );
+    ));
   }
 }

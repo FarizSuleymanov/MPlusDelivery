@@ -1,46 +1,51 @@
 import 'package:material_ui/material_ui.dart';
+import '../widgets/app_bar_parts.dart';
 import 'app_colors.dart';
 
+/// The look of MPlus Pro 3, the other app of the company. Light only.
 abstract final class AppTheme {
   static final light = _build(
-    ColorScheme.fromSeed(seedColor: AppColors.brand).copyWith(
-      primary: const Color(0xff006d72),
+    ColorScheme.fromSeed(seedColor: AppColors.background).copyWith(
+      primary: AppColors.brand,
       onPrimary: Colors.white,
-      surface: const Color(0xffe8f4f4),
+      surface: AppColors.background,
       surfaceContainerLow: Colors.white,
-    ),
-  );
-
-  static final dark = _build(
-    ColorScheme.fromSeed(
-            seedColor: AppColors.brand, brightness: Brightness.dark)
-        .copyWith(
-      primary: const Color(0xff4dd5d8),
-      onPrimary: const Color(0xff00363a),
-      surface: const Color(0xff071a1b),
-      surfaceContainerLow: const Color(0xff10292b),
     ),
   );
 
   static ThemeData _build(ColorScheme scheme) {
     final buttonShape =
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(8));
     const buttonSize = Size(64, 48);
-    OutlineInputBorder border(Color color, [double width = 1]) =>
-        OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+    UnderlineInputBorder border(Color color, [double width = 1]) =>
+        UnderlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
             borderSide: BorderSide(color: color, width: width));
 
     return ThemeData(
+      fontFamily: 'Poppins',
       colorScheme: scheme,
       scaffoldBackgroundColor: scheme.surface,
-      appBarTheme: AppBarTheme(
-          backgroundColor: scheme.surface,
-          foregroundColor: scheme.onSurface,
-          surfaceTintColor: Colors.transparent),
+      actionIconTheme: ActionIconThemeData(
+          backButtonIconBuilder: (_) => const SquareIcon(Icons.arrow_back)),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: AppColors.brand,
+        foregroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: true,
+        titleTextStyle: TextStyle(
+            fontFamily: 'Poppins',
+            fontSize: 20,
+            fontWeight: FontWeight.w500,
+            color: Colors.white),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(bottom: Radius.circular(20))),
+      ),
       cardTheme: CardThemeData(
         color: scheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        elevation: 4,
+        shadowColor: Colors.grey.withValues(alpha: 0.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
@@ -51,25 +56,37 @@ abstract final class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
               minimumSize: buttonSize, shape: buttonShape)),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: AppColors.dark,
+              minimumSize: buttonSize,
+              shape: buttonShape)),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
           backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary),
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
-        fillColor: scheme.surfaceContainerLow,
+        fillColor: AppColors.inputFill,
+        labelStyle: const TextStyle(color: AppColors.inputLabel),
         prefixIconColor: scheme.primary,
-        border: border(scheme.outlineVariant),
-        enabledBorder: border(scheme.outlineVariant),
+        border: border(AppColors.inputLine),
+        enabledBorder: border(AppColors.inputLine),
         focusedBorder: border(scheme.primary, 2),
       ),
+      segmentedButtonTheme: const SegmentedButtonThemeData(
+          style: ButtonStyle(
+              backgroundColor: WidgetStateProperty<Color?>.fromMap({
+        WidgetState.selected: AppColors.brand,
+        WidgetState.any: Colors.white,
+      }))),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: scheme.surfaceContainerLow,
         selectedItemColor: scheme.primary,
-        unselectedItemColor: scheme.onSurfaceVariant,
+        unselectedItemColor: AppColors.inputLabel,
       ),
-      scrollbarTheme: ScrollbarThemeData(
-        thumbColor:
-            WidgetStatePropertyAll(scheme.primary.withValues(alpha: 0.6)),
-        thumbVisibility: const WidgetStatePropertyAll(true),
+      scrollbarTheme: const ScrollbarThemeData(
+        thumbColor: WidgetStatePropertyAll(AppColors.scrollbar),
+        thumbVisibility: WidgetStatePropertyAll(true),
         interactive: true,
       ),
     );

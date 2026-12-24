@@ -1,3 +1,5 @@
+import '../../widgets/app_bar_parts.dart';
+import '../../widgets/app_background.dart';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
@@ -114,9 +116,11 @@ class _FicheImagesState extends State<FicheImages> {
   @override
   Widget build(BuildContext context) {
     final images = widget.fiche.pointFicheImages;
-    return Scaffold(
+    return AppBackground(
+        child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('Qaimə şəkilləri'),
+        title: const AppTitle('Qaimə şəkilləri'),
       ),
       bottomNavigationBar: isLoading
           ? null
@@ -190,6 +194,6 @@ class _FicheImagesState extends State<FicheImages> {
               ],
             )
           : Center(child: Widgets().setLoading('Təhvil verilir...')),
-    );
+    ));
   }
 }

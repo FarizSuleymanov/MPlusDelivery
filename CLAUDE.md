@@ -8,6 +8,18 @@
 | **dapi** | `D:\MyProjects\C#\API\mplus_delivery` | .NET Core API | Backend API. MS SQL connection string lives in dapi `appsettings`. |
 | **dbor** | `D:\MyProjects\ReactCore\MplusDeliveryBackofficeReact` | React | Future BackOffice web app. Currently empty. |
 
+## Related project: MPlus Pro 3
+
+A related project of the same company: a sales and distribution app used by salespeople. Its own `CLAUDE.md` is in **main**.
+
+| Short name | Path | Notes |
+|---|---|---|
+| **main** | `D:\MyProjects\Flutter\MplusPro3` | Flutter mobile app (MPlus Pro 3). |
+| **mapi** | `D:\MyProjects\C#\API\mplus_pro3` | C# backend API of the mobile app. |
+| **lapi** | `D:\MyProjects\C#\API\mplus_license` | C# license API (`reg.mplus.az`). |
+| **oldBO** | `D:\MyProjects\Flutter\MPlusDepoProBackoffice` | Old backoffice (Flutter). |
+| **newBO** | `D:\MyProjects\ReactCore\MPlusPro3BackofficeReact` | New backoffice (React). |
+
 ## General Rules
 
 1. **Token economy**: use tokens as sparingly as possible. Read only what is needed; prefer targeted search over reading whole files.

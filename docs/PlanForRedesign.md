@@ -5,6 +5,8 @@ Phase 1 notes: buttons are styled by the theme and the existing confirm dialog i
 `fn_getOrderReport` now counts each client once (run on the local DB 2026-12-24; added to both SQL scripts).
 The analysis behind this plan is from code reading only; the app has not been run on a device.
 
+> 2026-12-24: the look now follows MPlus Pro 3 (see [design.md](memory/design.md)). That replaces the earlier decisions below on dark mode, the darker teal, the logo and the login background.
+
 ## Goals
 
 - A driver sees "where do I go next and how much is left" without tapping.

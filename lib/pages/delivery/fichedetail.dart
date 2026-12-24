@@ -1,3 +1,5 @@
+import '../../widgets/app_bar_parts.dart';
+import '../../widgets/app_background.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import '../../dialog/alertdialog.dart';
@@ -210,9 +212,11 @@ class _FicheDetailState extends State<FicheDetail> {
   @override
   Widget build(BuildContext context) {
     final lines = widget.fiche.pointFicheDetails;
-    return Scaffold(
+    return AppBackground(
+        child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: const Text('Qaimə təfərrüatı'),
+        title: const AppTitle('Qaimə təfərrüatı'),
       ),
       bottomNavigationBar: widget.readOnly || isLoading
           ? null
@@ -256,6 +260,6 @@ class _FicheDetailState extends State<FicheDetail> {
           : Center(
               child: Widgets().setLoading(loadingLabel),
             ),
-    );
+    ));
   }
 }

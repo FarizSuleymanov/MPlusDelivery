@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../core/services.dart';
+import '../widgets/app_bar_parts.dart';
 import '../util/driver_settings.dart';
 import 'changepassword.dart';
 
@@ -19,8 +20,7 @@ class AccountMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<_MenuItem>(
-      icon: Icon(Icons.expand_circle_down,
-          size: 30, color: Theme.of(context).colorScheme.primary),
+      icon: const SquareIcon(Icons.expand_more),
       onSelected: (item) {
         switch (item) {
           case _MenuItem.changePassword:

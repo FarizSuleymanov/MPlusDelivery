@@ -140,7 +140,7 @@ Future<void> _scroll(WidgetTester tester) async {
 }
 
 void main() {
-  for (final theme in [AppTheme.light, AppTheme.dark]) {
+  for (final theme in [AppTheme.light]) {
     testWidgets('no overflow (${theme.brightness.name})', (tester) async {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;

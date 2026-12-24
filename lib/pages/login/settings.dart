@@ -1,3 +1,5 @@
+import '../../widgets/app_bar_parts.dart';
+import '../../widgets/app_background.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/server_config.dart';
 import '../../util/returnmessages.dart';
@@ -47,45 +49,49 @@ class _SettingsState extends State<Settings> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Nizamlamalar'),
-        leading: IconButton(
-          onPressed: () => Navigator.pushReplacementNamed(context, '/login'),
-          icon: const Icon(Icons.arrow_back),
-        ),
-      ),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: txtServerLink,
-                  keyboardType: TextInputType.url,
-                  autocorrect: false,
-                  onSubmitted: (_) => _save(),
-                  decoration: const InputDecoration(
-                    labelText: 'Server',
-                    helperText: 'Məsələn: http://192.168.1.10:5000',
-                    helperMaxLines: 3,
-                    prefixIcon: Icon(Icons.dns_outlined),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: _save,
-                  icon: const Icon(Icons.save),
-                  label: const Text('Yadda saxla'),
-                ),
-              ],
+    return AppBackground(
+        asset: AppBackground.settings,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            title: const AppTitle('Nizamlamalar'),
+            leading: IconButton(
+              onPressed: () =>
+                  Navigator.pushReplacementNamed(context, '/login'),
+              icon: const SquareIcon(Icons.arrow_back),
             ),
           ),
-        ),
-      ),
-    );
+          body: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: txtServerLink,
+                      keyboardType: TextInputType.url,
+                      autocorrect: false,
+                      onSubmitted: (_) => _save(),
+                      decoration: const InputDecoration(
+                        labelText: 'Server',
+                        helperText: 'Məsələn: http://192.168.1.10:5000',
+                        helperMaxLines: 3,
+                        prefixIcon: Icon(Icons.dns_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: _save,
+                      icon: const Icon(Icons.save),
+                      label: const Text('Yadda saxla'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ));
   }
 }
