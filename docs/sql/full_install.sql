@@ -260,18 +260,24 @@ GO
 
 CREATE FUNCTION [dbo].[fn_getOrderReport]
 (@CarGuid UNIQUEIDENTIFIER)
-RETURNS TABLE 
+RETURNS TABLE
 AS
-RETURN 
-    (SELECT   CASE WHEN shl_status = 0 THEN N'Gözləyən' WHEN shl_status = 1 THEN N'Yolda' WHEN shl_status = 2 THEN N'Ünvanda' WHEN shl_status = 3 THEN N'Bitmiş' WHEN shl_status = 4 THEN N'Silinmiş' WHEN shl_status = 5 THEN N'Ötürülüb' END AS 'name',
-              count(DISTINCT [shl_client_code]) AS 'order'
-     FROM     [dbo].[SharingLines] AS shl
-              INNER JOIN
-              [dbo].[SharingHeaders] AS shh
-              ON shh.shh_guid = shl.shl_header_guid
-     WHERE    shl_car_guid = @CarGuid
-              AND CAST (shh.shh_date AS DATE) = CAST (GETDATE() AS DATE)
-     GROUP BY shl_status)
+RETURN
+    -- Each client is counted once. An unfinished line wins over a finished one:
+    -- on the way, at the address, waiting, moved, done, deleted.
+    (SELECT CASE c.r WHEN 1 THEN N'Yolda' WHEN 2 THEN N'Ünvanda' WHEN 3 THEN N'Gözləyən'
+                     WHEN 4 THEN N'Ötürülüb' WHEN 5 THEN N'Bitmiş' ELSE N'Silinmiş' END AS [name],
+            COUNT(*) AS [order]
+     FROM   (SELECT shl.[shl_client_code],
+                    MIN(CASE shl.[shl_status] WHEN 1 THEN 1 WHEN 2 THEN 2 WHEN 0 THEN 3
+                                              WHEN 5 THEN 4 WHEN 3 THEN 5 ELSE 6 END) AS r
+             FROM   [dbo].[SharingLines] AS shl
+                    INNER JOIN [dbo].[SharingHeaders] AS shh
+                    ON shh.shh_guid = shl.shl_header_guid
+             WHERE  shl.shl_car_guid = @CarGuid
+                    AND CAST (shh.shh_date AS DATE) = CAST (GETDATE() AS DATE)
+             GROUP BY shl.[shl_client_code]) AS c
+     GROUP BY c.r)
 GO
 
 CREATE FUNCTION [dbo].[fn_getPassivePoints]
