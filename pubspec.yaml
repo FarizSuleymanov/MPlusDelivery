@@ -2,7 +2,7 @@ name: mplusdelivery
 description: "M+ Delivery"
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-version: 1.1.1
+version: 1.1.2
 
 environment:
   sdk: ^3.5.3
@@ -19,7 +19,6 @@ dependencies:
   url_launcher: ^6.3.0
   flutter_slidable: ^5.2.0
   image_picker: ^1.0.0
-  syncfusion_flutter_charts: ^34.2.9
   ftpconnect: ^3.0.0
   path_provider: ^2.1.3
   package_info_plus: ^10.2.1

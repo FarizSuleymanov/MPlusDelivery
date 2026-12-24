@@ -39,14 +39,14 @@ class ApiException implements Exception {
             'Bu əməliyyat üçün səlahiyyətiniz yoxdur!',
             statusCode: status);
       case 409:
-        return ApiException(ApiErrorKind.conflict, detail ?? 'Xəta yarandı!',
+        return ApiException(ApiErrorKind.conflict, detail ?? 'Xəta baş verdi!',
             statusCode: status);
       case 400:
       case 422:
-        return ApiException(ApiErrorKind.badRequest, detail ?? 'Xəta yarandı!',
+        return ApiException(ApiErrorKind.badRequest, detail ?? 'Xəta baş verdi!',
             statusCode: status);
       default:
-        return ApiException(ApiErrorKind.server, 'Xəta yarandı!',
+        return ApiException(ApiErrorKind.server, 'Xəta baş verdi!',
             statusCode: status);
     }
   }

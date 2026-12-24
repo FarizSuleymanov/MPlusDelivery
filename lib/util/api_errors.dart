@@ -11,5 +11,5 @@ void reportError(BuildContext context, Object error) {
     return;
   }
   debugPrint('Unexpected error: $error');
-  if (context.mounted) ReturnMessages(context).showSnackBar('Xəta yarandı!', 0);
+  if (context.mounted) ReturnMessages(context).showSnackBar('Xəta baş verdi!', 0);
 }

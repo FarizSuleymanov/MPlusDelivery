@@ -6,10 +6,11 @@ import '../../core/services.dart';
 import '../../dialog/alertdialog.dart';
 import '../../model/fiche.dart';
 import '../../model/points.dart';
-import '../../theme/styles.dart';
+import '../../theme/app_colors.dart';
 import '../../util/api_errors.dart';
 import '../../util/returnmessages.dart';
 import '../../util/utils.dart';
+import '../../widgets/fiche_card.dart';
 import '../../widgets/widgets.dart';
 
 /// Fiches of one client. Pops with `true` when the screen closed because no fiche is left
@@ -27,10 +28,7 @@ class PointFiches extends StatefulWidget {
 class _PointFichesState extends State<PointFiches> {
   bool isLoading = true;
   List<Fiche> listFiches = [];
-  String loadingLabel = 'Yenilənilir...';
-
-  /// Logo lists have no "Sıra": every number is 0.
-  bool get hasRowNumbers => listFiches.any((f) => f.number != 0);
+  String loadingLabel = 'Yenilənir...';
 
   Future<void> getPointFiches() async {
     if (!mounted) return;
@@ -40,8 +38,8 @@ class _PointFichesState extends State<PointFiches> {
 
     var failed = false;
     try {
-      final json = await Services.api.post(
-          'LocationPoints/GetPointFiches', {'clientCode': widget.point.clientCode});
+      final json = await Services.api.post('LocationPoints/GetPointFiches',
+          {'clientCode': widget.point.clientCode});
       final fiches = ficheFromJson(json);
       if (!mounted) return;
       listFiches = fiches;
@@ -64,8 +62,7 @@ class _PointFichesState extends State<PointFiches> {
     await Navigator.push(
         context,
         MaterialPageRoute(
-            builder: (context) =>
-                FicheImages(fiche, widget.point.clientCode)));
+            builder: (context) => FicheImages(fiche, widget.point.clientCode)));
     await getPointFiches();
   }
 
@@ -84,7 +81,7 @@ class _PointFichesState extends State<PointFiches> {
       ReturnMessages(context).showSnackBar(successText, 1);
     } else {
       ReturnMessages(context)
-          .showSnackBar('Xəta baş verdi. Yenidən yoxlayın!', 0);
+          .showSnackBar('Xəta baş verdi. Yenidən cəhd edin!', 0);
     }
     // Reload after a failure too: the server may have saved the fiche anyway,
     // and [prepare] has already changed the local copy.
@@ -93,7 +90,7 @@ class _PointFichesState extends State<PointFiches> {
     setState(() {
       // Stay on the loading screen only if the screen is about to close.
       isLoading = listFiches.isEmpty;
-      loadingLabel = 'Yenilənilir...';
+      loadingLabel = 'Yenilənir...';
     });
   }
 
@@ -102,32 +99,40 @@ class _PointFichesState extends State<PointFiches> {
       setFichePictures(fiche);
     } else {
       ShowAlertDialog().showYesNoDialog(
-          context, 'Xəbərdarlıq', 'Bu sənədin təhvil verilməsinə əminsinizmi?',
+          context,
+          'Təsdiq',
+          '${fiche.title} tam təhvil verilsin?',
           () => _saveAndReload(
-              fiche, 3, 'Təhvil verilir...', 'Sənəd təhvil verildi!', () {}));
+              fiche, 3, 'Təhvil verilir...', 'Qaimə təhvil verildi!', () {}),
+          yes: 'Təhvil ver',
+          no: 'Ləğv et');
     }
   }
 
   void deleteFiche(Fiche fiche) {
     ShowAlertDialog().showYesNoDialog(
         context,
-        'Xəbərdarlıq',
-        'Bu sənədi silmək istədiyinizə əminsinizmi?',
-        () => _saveAndReload(fiche, 4, 'Silinir...', 'Sənəd silindi!', () {
+        'Təsdiq',
+        '${fiche.title} silinsin?',
+        () => _saveAndReload(fiche, 4, 'Silinir...', 'Qaimə silindi!', () {
               for (final e in fiche.pointFicheDetails) {
                 e.deliveredAmount = 0;
               }
-            }));
+            }),
+        yes: 'Sil',
+        no: 'Ləğv et');
   }
 
   void passToNexDayFiche(Fiche fiche) {
     ShowAlertDialog().showYesNoDialog(
         context,
-        'Xəbərdarlıq',
-        'Bu sənədi növbəti günə ötürmək istədiyinizə əminsinizmi?',
-        () => _saveAndReload(fiche, 5, 'Ötürülür...', 'Sənəd ötürüldü!', () {
+        'Təsdiq',
+        '${fiche.title} növbəti günə ötürülsün?',
+        () => _saveAndReload(fiche, 5, 'Ötürülür...', 'Qaimə növbəti günə ötürüldü!', () {
               fiche.pointFicheDetails = [];
-            }));
+            }),
+        yes: 'Ötür',
+        no: 'Ləğv et');
   }
 
   Future<void> openFicheDetails(Fiche fiche, bool readOnly) async {
@@ -149,10 +154,6 @@ class _PointFichesState extends State<PointFiches> {
   }
 
   Widget getFicheCard(Fiche fiche, int index) {
-    TextStyle textStyle = TextStyle(
-        fontWeight: FontWeight.normal,
-        fontSize: 18,
-        color: fiche.ficheType == 0 ? Colors.red : Colors.black);
     return Slidable(
       key: ValueKey(index),
       endActionPane: ActionPane(
@@ -162,7 +163,7 @@ class _PointFichesState extends State<PointFiches> {
           SlidableAction(
             borderRadius: BorderRadius.circular(15),
             onPressed: (_) => allDone(fiche),
-            backgroundColor: Styles.carFinishedStatus,
+            backgroundColor: AppColors.done,
             foregroundColor: Colors.white,
             icon: Icons.done_all,
             label: 'Tam təhvil',
@@ -172,7 +173,7 @@ class _PointFichesState extends State<PointFiches> {
           SlidableAction(
             borderRadius: BorderRadius.circular(15),
             onPressed: (_) => openFicheDetails(fiche, false),
-            backgroundColor: Styles.carOnTheWayStatus,
+            backgroundColor: AppColors.onTheWay,
             foregroundColor: Colors.white,
             icon: Icons.done,
             label: 'Natamam təhvil',
@@ -188,7 +189,7 @@ class _PointFichesState extends State<PointFiches> {
           SlidableAction(
             borderRadius: BorderRadius.circular(15),
             onPressed: (_) => deleteFiche(fiche),
-            backgroundColor: Styles.scaffoldNegativeColor,
+            backgroundColor: AppColors.danger,
             foregroundColor: Colors.white,
             icon: Icons.delete,
             label: 'Sil',
@@ -198,7 +199,7 @@ class _PointFichesState extends State<PointFiches> {
           SlidableAction(
             borderRadius: BorderRadius.circular(15),
             onPressed: (_) => passToNexDayFiche(fiche),
-            backgroundColor: Styles.defaultSelectedCar,
+            backgroundColor: AppColors.nextDay,
             foregroundColor: Colors.white,
             icon: Icons.next_plan_outlined,
             label: 'Növbəti günə ötür',
@@ -207,39 +208,13 @@ class _PointFichesState extends State<PointFiches> {
           )
         ],
       ),
-      child: GestureDetector(
-        onTap: () => openFicheDetails(fiche, true),
-        child: Card(
-          color: fiche.hasPassedFiche
-              ? Styles.scaffoldBackgroundColorLightMode
-              : Colors.white,
-          child: SizedBox(
-            height: 80,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Center(
-                    child: Text(fiche.series, style: textStyle),
-                  ),
-                ),
-                if (hasRowNumbers) ...[
-                  const SizedBox(height: 40, child: VerticalDivider()),
-                  Expanded(
-                    child: Center(
-                      child: Text(fiche.number.toString(), style: textStyle),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 40, child: VerticalDivider()),
-                Expanded(
-                  child: Center(
-                    child: Text(fiche.total.toString(), style: textStyle),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+      child: FicheCard(
+        fiche: fiche,
+        onOpen: () => openFicheDetails(fiche, true),
+        onDeliverAll: () => allDone(fiche),
+        onDeliverPart: () => openFicheDetails(fiche, false),
+        onMove: () => passToNexDayFiche(fiche),
+        onDelete: () => deleteFiche(fiche),
       ),
     );
   }
@@ -251,89 +226,28 @@ class _PointFichesState extends State<PointFiches> {
         title: const Text('Qaimələr'),
       ),
       body: !isLoading
-          ? Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: Center(
-                        child: Text(
-                      widget.point.clientName,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 18),
-                      textAlign: TextAlign.center,
-                    )),
+          ? Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    widget.point.clientName,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 18),
+                    textAlign: TextAlign.center,
                   ),
-                  Expanded(
-                    child: Container(
-                        decoration: BoxDecoration(
-                            color: Colors.white24,
-                            borderRadius: BorderRadius.circular(15)),
-                        child: Column(
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.all(8.0),
-                              child: IntrinsicHeight(
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Center(
-                                        child: Text(
-                                          hasRowNumbers ? 'Seriya' : 'Nömrə',
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 16),
-                                        ),
-                                      ),
-                                    ),
-                                    VerticalDivider(),
-                                    Expanded(
-                                      child: Center(
-                                        child: Text(
-                                          'Sıra',
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 16),
-                                        ),
-                                      ),
-                                    ),
-                                    VerticalDivider(),
-                                    Expanded(
-                                      child: Center(
-                                        child: Text(
-                                          'Məbləğ',
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 16),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            Expanded(
-                              child: SlidableAutoCloseBehavior(
-                                child: ListView.builder(
-                                  scrollDirection: Axis.vertical,
-                                  itemCount: listFiches.length,
-                                  itemBuilder:
-                                      (BuildContext context, int index) {
-                                    return Container(
-                                      key: Key('$index'),
-                                      child: getFicheCard(
-                                          listFiches[index], index),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                          ],
-                        )),
+                ),
+                Expanded(
+                  child: SlidableAutoCloseBehavior(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                      itemCount: listFiches.length,
+                      itemBuilder: (context, index) =>
+                          getFicheCard(listFiches[index], index),
+                    ),
                   ),
-                ],
-              ),
+                ),
+              ],
             )
           : Center(child: Widgets().setLoading(loadingLabel)),
     );

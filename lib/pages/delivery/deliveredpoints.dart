@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/services.dart';
 import '../../util/api_errors.dart';
 import '../../util/delivery_refresh.dart';
+import '../../theme/app_colors.dart';
+import '../../widgets/point_card.dart';
+import '../../widgets/state_view.dart';
+import '../../widgets/status_badge.dart';
 import '../../widgets/widgets.dart';
 
 class DeliveredPoints extends StatefulWidget {
@@ -14,18 +18,22 @@ class DeliveredPoints extends StatefulWidget {
 
 class _DeliveredPointsState extends State<DeliveredPoints> {
   bool isLoading = true;
+  bool loadFailed = false;
   List<Point> listPoints = [];
 
   Future<void> getLocations() async {
     final driverGuid = Services.auth.session?.userGuid;
-    if (driverGuid == null) return; // session ended, the app is going to the login page
+    if (driverGuid == null)
+      return; // session ended, the app is going to the login page
     try {
-      final json = await Services.api
-          .post('LocationPoints/GetDeliveredPoints', {'driverGuid': driverGuid});
+      final json = await Services.api.post(
+          'LocationPoints/GetDeliveredPoints', {'driverGuid': driverGuid});
       final points = pointsFromJson(json);
       if (!mounted) return;
       listPoints = points;
+      loadFailed = false;
     } catch (e) {
+      loadFailed = true;
       reportError(context, e);
     }
     if (!mounted) return;
@@ -49,46 +57,39 @@ class _DeliveredPointsState extends State<DeliveredPoints> {
     super.dispose();
   }
 
-  Widget getPointCard(Point point, int index) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: SizedBox(
-          height: 40,
-          child: Text(
-            point.clientName,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-        ),
-      ),
+  Widget _list() {
+    if (listPoints.isEmpty) {
+      return loadFailed
+          ? StateView.error(onRetry: getLocations)
+          : const StateView(
+              icon: Icons.inbox_outlined,
+              message: 'Hələ çatdırılmış sifariş yoxdur');
+    }
+    return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(8),
+      itemCount: listPoints.length + 1,
+      itemBuilder: (context, index) => index == 0
+          ? Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text('Bu gün ${listPoints.length} mağaza',
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.bold)),
+            )
+          : PointCard(
+              point: listPoints[index - 1],
+              badge: const StatusBadge(
+                  label: 'Təhvil verilib',
+                  icon: Icons.done_all,
+                  color: AppColors.done),
+            ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return !isLoading
-        ? Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Container(
-                height: double.infinity,
-                decoration: BoxDecoration(
-                    color: Colors.white24,
-                    borderRadius: BorderRadius.circular(15)),
-                child: RefreshIndicator(
-                  onRefresh: () => getLocations(),
-                  child: ListView.builder(
-                    padding: const EdgeInsets.only(right: 10),
-                    scrollDirection: Axis.vertical,
-                    itemCount: listPoints.length,
-                    itemBuilder: (BuildContext context, int index) {
-                      return Container(
-                        key: Key('$index'),
-                        child: getPointCard(listPoints[index], index),
-                      );
-                    },
-                  ),
-                )),
-          )
-        : Center(child: Widgets().setLoading('Yenilənilir...'));
+        ? RefreshIndicator(onRefresh: () => getLocations(), child: _list())
+        : Center(child: Widgets().setLoading('Yenilənir...'));
   }
 }

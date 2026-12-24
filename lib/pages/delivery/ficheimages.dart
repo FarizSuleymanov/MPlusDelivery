@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:mplusdelivery/theme/styles.dart';
 import 'package:mplusdelivery/util/returnmessages.dart';
 import 'package:mplusdelivery/util/utils.dart';
 import '../../dialog/alertdialog.dart';
 import '../../model/fiche.dart';
+import '../../theme/app_colors.dart';
 import '../../util/api_errors.dart';
 import '../../widgets/widgets.dart';
 
@@ -51,112 +51,143 @@ class _FicheImagesState extends State<FicheImages> {
 
   Future<void> saveDoc() async {
     await ShowAlertDialog().showYesNoDialog(
-        context, 'Xəbərdarlıq', 'Bu sənəd təhvil verilməsinə əminsinizmi?',
-        () async {
+        context, 'Təsdiq', '${widget.fiche.title} təhvil verilsin?', () async {
       setState(() {
         isLoading = true;
       });
-      final result = await Utils()
-          .saveFiche(context, widget.fiche, 3, widget.clientCode);
+      final result =
+          await Utils().saveFiche(context, widget.fiche, 3, widget.clientCode);
       if (!mounted) return;
       if (result) {
-        ReturnMessages(context).showSnackBar('Sənəd təhvil verildi!', 1);
+        ReturnMessages(context).showSnackBar('Qaimə təhvil verildi!', 1);
         Navigator.pop(context);
         return;
       }
       ReturnMessages(context)
-          .showSnackBar('Xəta baş verdi. Yenidən yoxlayın!', 0);
+          .showSnackBar('Xəta baş verdi. Yenidən cəhd edin!', 0);
       setState(() {
         isLoading = false;
       });
-    });
+    }, yes: 'Təhvil ver', no: 'Ləğv et');
+  }
+
+  Future<void> removePicture(int index) async {
+    await ShowAlertDialog()
+        .removeImageFromList(context, widget.fiche.pointFicheImages, index);
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  void deliver() {
+    if (widget.fiche.pointFicheImages.isNotEmpty) {
+      saveDoc();
+    } else {
+      ReturnMessages(context).showSnackBar('Şəkil əlavə edilməyib!', 0);
+    }
+  }
+
+  Widget _thumbnail(int index) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.memory(widget.fiche.pointFicheImages[index],
+              fit: BoxFit.cover, cacheWidth: 500, gaplessPlayback: true),
+        ),
+        Positioned(
+          top: 4,
+          right: 4,
+          child: IconButton.filled(
+            tooltip: 'Şəkli sil',
+            style: IconButton.styleFrom(
+                backgroundColor: AppColors.danger,
+                foregroundColor: Colors.white),
+            onPressed: () => removePicture(index),
+            icon: const Icon(Icons.delete),
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final images = widget.fiche.pointFicheImages;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Qaimə surətləri'),
+        title: const Text('Qaimə şəkilləri'),
       ),
+      bottomNavigationBar: isLoading
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(64, 48)),
+                      onPressed: getPictureFromCamera,
+                      icon: const Icon(Icons.camera_alt),
+                      label: const Text('Şəkil çək'),
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.done,
+                          foregroundColor: Colors.white),
+                      onPressed: deliver,
+                      icon: const Icon(Icons.done_all),
+                      label: const Text('Təhvil ver'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+      // One scroll view, so the header moves away when the font is large.
       body: !isLoading
-          ? Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: Center(
-                        child: Text(
-                      widget.fiche.title,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 18),
-                      textAlign: TextAlign.center,
-                    )),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.all(8.0),
-                    child: Center(
-                        child: Text(
-                      'Təhvil verdiyiniz qaimənin şəkillərini əlavə edin',
-                      style: TextStyle(fontSize: 18),
-                      textAlign: TextAlign.center,
-                    )),
-                  ),
-                  Expanded(
-                    child: Scaffold(
-                      floatingActionButton: FloatingActionButton(
-                        onPressed: () => getPictureFromCamera(),
-                        backgroundColor: Colors.blue,
-                        child: const Icon(
-                          Icons.camera_alt,
-                          color: Colors.white,
+          ? CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          widget.fiche.title,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 18),
+                          textAlign: TextAlign.center,
                         ),
-                      ),
-                      body: Container(
-                          decoration: BoxDecoration(
-                              color: Colors.white24,
-                              borderRadius: BorderRadius.circular(15)),
-                          child: ListView.separated(
-                            scrollDirection: Axis.vertical,
-                            itemCount: widget.fiche.pointFicheImages.length,
-                            itemBuilder: (BuildContext context, int index) {
-                              return GestureDetector(
-                                  onLongPress: () async {
-                                    await ShowAlertDialog().removeImageFromList(
-                                        context,
-                                        widget.fiche.pointFicheImages,
-                                        index);
-                                    if (!mounted) return;
-                                    setState(() {});
-                                  },
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(15.0),
-                                    child: Image.memory(
-                                        widget.fiche.pointFicheImages[index],
-                                        cacheWidth: 800,
-                                        gaplessPlayback: true),
-                                  ));
-                            },
-                            separatorBuilder:
-                                (BuildContext context, int index) =>
-                                    const Divider(),
-                          )),
+                        const SizedBox(height: 16),
+                        Text(
+                          images.isEmpty
+                              ? 'Təhvil verdiyiniz qaimənin şəkillərini əlavə edin'
+                              : 'Əlavə edilən şəkil: ${images.length}',
+                          style: const TextStyle(fontSize: 16),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: Widgets().getElevatedButton('Təhvil ver', () {
-                      if (widget.fiche.pointFicheImages.isNotEmpty) {
-                        saveDoc();
-                      } else {
-                        ReturnMessages(context)
-                            .showSnackBar('Şəkil əlavə edilməyib!', 0);
-                      }
-                    }, Styles.defaultWidgetForeColor),
-                  )
-                ],
-              ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.all(12),
+                  sliver: SliverGrid.builder(
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 220,
+                            mainAxisSpacing: 8,
+                            crossAxisSpacing: 8),
+                    itemCount: images.length,
+                    itemBuilder: (context, index) => _thumbnail(index),
+                  ),
+                ),
+              ],
             )
           : Center(child: Widgets().setLoading('Təhvil verilir...')),
     );

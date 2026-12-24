@@ -30,7 +30,7 @@ class Utils {
 
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
-        fail('Location services are disabled.');
+        fail('Telefonda məkan (GPS) xidməti söndürülüb!');
         return null;
       }
 
@@ -38,13 +38,13 @@ class Utils {
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
-          fail('Location permissions are denied');
+          fail('Məkan icazəsi verilməyib!');
           return null;
         }
       }
       if (permission == LocationPermission.deniedForever) {
         fail(
-            'Location permissions are permanently denied, we cannot request permissions.');
+            'Məkan icazəsi həmişəlik rədd edilib. Telefon ayarlarından icazə verin!');
         return null;
       }
 
@@ -150,8 +150,8 @@ class Utils {
     try {
       // dapi writes the Logo documents before answering and waits up to 150 s
       // for them, so the app must not give up earlier.
-      await Services.api.post(
-          'LocationPoints/SaveFiche', body, const Duration(seconds: 180));
+      await Services.api
+          .post('LocationPoints/SaveFiche', body, const Duration(seconds: 180));
     } catch (e) {
       reportError(context, e);
       return false;

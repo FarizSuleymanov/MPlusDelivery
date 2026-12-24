@@ -1,26 +1,33 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import '../core/api_exception.dart';
 import '../core/services.dart';
 import '../util/returnmessages.dart';
-import '../theme/styles.dart';
-import '../widgets/widgets.dart';
+import '../theme/app_colors.dart';
+import '../widgets/password_field.dart';
 
 class ChangePassword extends StatefulWidget {
   const ChangePassword({super.key});
 
+  /// The password policy, shown as a checklist while typing.
+  static List<(String, bool)> rules(String newPass, String repeat) => [
+        ('Ən azı 8 simvol', newPass.length >= 8),
+        ('Ən azı bir hərf', RegExp(r'\p{L}', unicode: true).hasMatch(newPass)),
+        ('Ən azı bir rəqəm', RegExp(r'\d').hasMatch(newPass)),
+        ('Təkrar eynidir', newPass.isNotEmpty && newPass == repeat),
+      ];
+
   /// Returns an error message or null. Mirrors the server policy (min 8 chars, a letter and a digit).
   static String? validate(String oldPass, String newPass, String repeat) {
-    if (oldPass.isEmpty) return 'Köhnə şifrə daxil etməlisiniz!';
-    if (newPass.isEmpty) return 'Yeni şifrə daxil etməlisiz!';
-    if (repeat.isEmpty) return 'Yeni şifrə(təkrar) daxil etməlisiz!';
+    if (oldPass.isEmpty) return 'Köhnə şifrəni daxil edin!';
+    if (newPass.isEmpty) return 'Yeni şifrəni daxil edin!';
+    if (repeat.isEmpty) return 'Yeni şifrəni təkrar daxil edin!';
     if (newPass != repeat) {
-      return 'Yeni şifrə və təkrarı bir-birilə uyğun deyil!';
+      return 'Yeni şifrə ilə təkrarı eyni deyil!';
     }
     if (newPass.length < 8 ||
         !RegExp(r'\p{L}', unicode: true).hasMatch(newPass) ||
         !RegExp(r'\d').hasMatch(newPass)) {
-      return 'Yeni şifrə ən azı 8 simvol olmalı, hərf və rəqəm daxil etməlidir!';
+      return 'Yeni şifrə ən azı 8 simvol olmalı, hərf və rəqəm olmalıdır!';
     }
     if (newPass == oldPass) {
       return 'Yeni şifrə köhnə şifrədən fərqli olmalıdır!';
@@ -66,9 +73,9 @@ class _ChangePasswordState extends State<ChangePassword> {
       Services.navigatorKey.currentState
           ?.pushNamedAndRemoveUntil('/login', (_) => false);
       messenger?.showSnackBar(const SnackBar(
-          backgroundColor: Colors.green,
+          backgroundColor: AppColors.done,
           content: Text('Şifrə dəyişdirildi! Yenidən daxil olun.',
-              style: TextStyle(fontSize: 20))));
+              style: TextStyle(fontSize: 20, color: Colors.white))));
     } on ApiException catch (e) {
       if (!mounted) return;
       // The server answers in English; translate the one error the user can cause.
@@ -82,70 +89,76 @@ class _ChangePasswordState extends State<ChangePassword> {
     }
   }
 
+  Widget _rule(String text, bool met) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = met ? scheme.primary : scheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Icon(met ? Icons.check_circle : Icons.radio_button_unchecked,
+              size: 18, color: color, semanticLabel: met ? 'hazır' : 'yoxdur'),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: TextStyle(color: color))),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text("Şifrə dəyişdirilməsi")),
-      body: Center(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          mainAxisAlignment: MainAxisAlignment.start,
-          children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.vertical,
-              child: Padding(
-                padding: const EdgeInsets.all(10.0),
-                child: Container(
-                  constraints: const BoxConstraints(maxWidth: 600),
-                  decoration: BoxDecoration(
-                      color: Colors.white.withAlpha(75),
-                      borderRadius: BorderRadius.circular(20)),
-                  child: Padding(
-                    padding: const EdgeInsets.all(20.0),
-                    child: Column(
-                      children: [
-                        Widgets().getTextFormField(
-                            txtOldPassword,
-                            (v) {},
-                            [LengthLimitingTextInputFormatter(25)],
-                            Icons.person,
-                            "Köhnə şifrə",
-                            '*********',
-                            false,
-                            true),
-                        const SizedBox(height: 10),
-                        Widgets().getTextFormField(
-                            txtNewPassword,
-                            (v) {},
-                            [LengthLimitingTextInputFormatter(25)],
-                            Icons.person,
-                            "Yeni şifrə",
-                            '*********',
-                            false,
-                            true),
-                        const SizedBox(height: 10),
-                        Widgets().getTextFormField(
-                            txtNewControlPassword,
-                            (v) {},
-                            [LengthLimitingTextInputFormatter(25)],
-                            Icons.person,
-                            "Yeni şifrə(təkrar)",
-                            '*********',
-                            false,
-                            true),
-                        const SizedBox(height: 10),
-                        isBusy
-                            ? const CircularProgressIndicator()
-                            : Widgets().getElevatedButton('Dəyişdir', () {
-                                changePassword();
-                              }, Styles.defaultWidgetForeColor)
-                      ],
-                    ),
-                  ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PasswordField(
+                  controller: txtOldPassword,
+                  label: 'Köhnə şifrə',
+                  maxLength: 25,
+                  textInputAction: TextInputAction.next,
                 ),
-              ),
+                const SizedBox(height: 12),
+                PasswordField(
+                  controller: txtNewPassword,
+                  label: 'Yeni şifrə',
+                  maxLength: 25,
+                  textInputAction: TextInputAction.next,
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 12),
+                PasswordField(
+                  controller: txtNewControlPassword,
+                  label: 'Təkrar şifrə',
+                  maxLength: 25,
+                  textInputAction: TextInputAction.done,
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) => changePassword(),
+                ),
+                const SizedBox(height: 12),
+                for (final (text, met) in ChangePassword.rules(
+                    txtNewPassword.text, txtNewControlPassword.text))
+                  _rule(text, met),
+                const SizedBox(height: 16),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52)),
+                  onPressed: isBusy ? null : changePassword,
+                  child: isBusy
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 3))
+                      : const Text('Dəyişdir', style: TextStyle(fontSize: 18)),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

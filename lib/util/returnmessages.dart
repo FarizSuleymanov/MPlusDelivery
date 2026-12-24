@@ -1,17 +1,18 @@
 import 'package:material_ui/material_ui.dart';
+import '../theme/app_colors.dart';
 
-class ReturnMessages{
+class ReturnMessages {
   BuildContext context;
   ReturnMessages(this.context);
 
-  showSnackBar( String text, int status) {
+  showSnackBar(String text, int status) {
     return ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-          backgroundColor: status == 0 ? Colors.red : Colors.green,
+          backgroundColor: status == 0 ? AppColors.danger : AppColors.done,
           content: Center(
               child: Text(
             text,
-            style: const TextStyle(fontSize: 20),
+            style: const TextStyle(fontSize: 20, color: Colors.white),
           ))),
     );
   }
@@ -22,9 +23,9 @@ class ReturnMessages{
     String header = 'Xəta baş verdi';
     String done = 'OK';
 
-    bool isDark = Theme.of(context).brightness == Brightness.dark;
-    Color bgColor = isDark ? Colors.grey[850]! : Colors.white;
-    Color textColor = isDark ? Colors.white : Colors.black;
+    final scheme = Theme.of(context).colorScheme;
+    final bgColor = scheme.surfaceContainerHigh;
+    final textColor = scheme.onSurface;
     message = message.replaceAll('Exception:', ' ');
 
     return showDialog<void>(
@@ -84,10 +85,7 @@ class ReturnMessages{
                               },
                               child: Text(
                                 done,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  color: Colors.black,
-                                ),
+                                style: const TextStyle(fontSize: 16),
                               ),
                             ),
                           ],
@@ -95,12 +93,12 @@ class ReturnMessages{
                       ],
                     ),
                   ),
-                  const CircleAvatar(
+                  CircleAvatar(
                     maxRadius: 35,
-                    backgroundColor: Colors.white,
-                    child: CircleAvatar(
+                    backgroundColor: bgColor,
+                    child: const CircleAvatar(
                       maxRadius: 30,
-                      backgroundColor: Colors.red,
+                      backgroundColor: AppColors.danger,
                       child: Icon(
                         Icons.error_outline_sharp,
                         size: 40,

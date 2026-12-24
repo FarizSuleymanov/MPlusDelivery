@@ -2,15 +2,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import '../../dialog/alertdialog.dart';
 import '../../model/fiche.dart';
-import '../../theme/styles.dart';
+import '../../theme/app_colors.dart';
+import '../../util/format.dart';
 import '../../util/returnmessages.dart';
 import '../../util/utils.dart';
+import '../../widgets/status_badge.dart';
 import '../../widgets/widgets.dart';
 import 'ficheimages.dart';
 
 class FicheDetail extends StatefulWidget {
-  const FicheDetail(this.fiche, this.readOnly, this.controlAddImages,
-      this.clientCode,
+  const FicheDetail(
+      this.fiche, this.readOnly, this.controlAddImages, this.clientCode,
       {super.key});
 
   final Fiche fiche;
@@ -24,9 +26,10 @@ class FicheDetail extends StatefulWidget {
 
 class _FicheDetailState extends State<FicheDetail> {
   bool isLoading = false;
-  String loadingLabel = 'Yenilənilir...';
+  String loadingLabel = 'Yenilənir...';
 
-  Future<void> setAmount(PointFicheDetail ficheDetail, int index, int type) async {
+  Future<void> setAmount(
+      PointFicheDetail ficheDetail, int index, int type) async {
     if (type == 0) {
       await ShowAlertDialog().showInputItemAmountDialog(context, ficheDetail);
     } else {
@@ -53,94 +56,115 @@ class _FicheDetailState extends State<FicheDetail> {
       setFichePictures(fiche);
     } else {
       ShowAlertDialog().showYesNoDialog(
-          context, 'Xəbərdarlıq', 'Bu sənəd təhvil verilməsinə əminsinizmi?',
-          () async {
+          context, 'Təsdiq', '${fiche.title} təhvil verilsin?', () async {
         setState(() {
           isLoading = true;
           loadingLabel = 'Təhvil verilir...';
         });
-        final result = await Utils()
-            .saveFiche(context, fiche, 3, widget.clientCode);
+        final result =
+            await Utils().saveFiche(context, fiche, 3, widget.clientCode);
         if (!mounted) return;
         if (result) {
           Navigator.pop(context);
-          ReturnMessages(context).showSnackBar('Sənəd təhvil verildi!', 1);
+          ReturnMessages(context).showSnackBar('Qaimə təhvil verildi!', 1);
           return;
         }
         ReturnMessages(context)
-            .showSnackBar('Xəta baş verdi. Yenidən yoxlayın!', 0);
+            .showSnackBar('Xəta baş verdi. Yenidən cəhd edin!', 0);
         setState(() {
           isLoading = false;
-          loadingLabel = 'Yenilənilir...';
+          loadingLabel = 'Yenilənir...';
         });
-      });
+      }, yes: 'Təhvil ver', no: 'Ləğv et');
     }
   }
 
-  Color getCardColor(PointFicheDetail ficheDetail) {
-    if (ficheDetail.deliveredAmount == ficheDetail.amount) {
-      return Colors.white;
-    } else if (ficheDetail.deliveredAmount == 0) {
-      return Styles.scaffoldNegativeColor;
-    } else {
-      return Styles.carOnTheWayStatus;
-    }
+  /// +1 / -1, kept between zero and the ordered amount.
+  void stepAmount(PointFicheDetail line, int delta) {
+    final next = (line.deliveredAmount + delta).clamp(0.0, line.amount);
+    setState(() {
+      // Quantities have at most 4 decimals; drop floating point noise.
+      line.deliveredAmount = (next * 10000).round() / 10000;
+    });
   }
 
-  Widget getFicheDetailCardSub(PointFicheDetail ficheDetail, int index) {
-    int textColorType =
-        ficheDetail.deliveredAmount == ficheDetail.amount ? 0 : 1;
+  Widget getLineCard(PointFicheDetail line, int index) {
+    final scheme = Theme.of(context).colorScheme;
+    final muted = TextStyle(color: scheme.onSurfaceVariant);
+    final full = line.deliveredAmount == line.amount;
+    final none = !full && line.deliveredAmount == 0;
+    final color = full ? null : (none ? AppColors.danger : AppColors.onTheWay);
 
     return Card(
-      color: getCardColor(ficheDetail),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: color == null
+            ? BorderSide.none
+            : BorderSide(color: color, width: 2),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(8.0),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(line.itemName,
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text(
+                '${line.lineNo + 1}. Kod: ${line.itemCode} · '
+                'Cəmi: ${formatMoney(line.lineTotal)}',
+                style: muted),
+            const SizedBox(height: 8),
             Row(
-              mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (!widget.readOnly)
+                  IconButton.outlined(
+                    tooltip: 'Azalt',
+                    onPressed: line.deliveredAmount > 0
+                        ? () => stepAmount(line, -1)
+                        : null,
+                    icon: const Icon(Icons.remove),
+                  ),
                 Expanded(
-                  flex: 2,
-                  child: Widgets().getRichText('Sıra',
-                      (ficheDetail.lineNo + 1).toString(), textColorType),
+                  child: InkWell(
+                    onTap: widget.readOnly
+                        ? null
+                        : () => setAmount(line, index, 0),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        '${formatQuantity(line.deliveredAmount)} / '
+                        '${formatQuantity(line.amount)} ${line.unit}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 22, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
                 ),
-                Expanded(
-                  flex: 3,
-                  child: Widgets()
-                      .getRichText('Kodu', ficheDetail.itemCode, textColorType),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: Widgets().getRichText(
-                      'Cəmi', ficheDetail.lineTotal.toString(), textColorType),
-                ),
+                if (!widget.readOnly)
+                  IconButton.outlined(
+                    tooltip: 'Artır',
+                    onPressed: full ? null : () => stepAmount(line, 1),
+                    icon: const Icon(Icons.add),
+                  ),
               ],
             ),
-            const SizedBox(
-              height: 10,
-            ),
-            Widgets().getRichText('Adı', ficheDetail.itemName, textColorType),
-            const SizedBox(
-              height: 10,
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.start,
+            Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(
-                  child: Widgets().getRichText(
-                      'Miqdar', ficheDetail.amount.toString(), textColorType),
-                ),
-                Expanded(
-                  child: Widgets().getRichText('Təhvil',
-                      ficheDetail.deliveredAmount.toString(), textColorType),
-                ),
-                Expanded(
-                  child: Widgets()
-                      .getRichText('Vahidi', ficheDetail.unit, textColorType),
-                ),
+                if (color != null)
+                  StatusBadge(
+                      label: none ? 'Təhvil alınmadı' : 'Natamam',
+                      icon: none ? Icons.close : Icons.timelapse,
+                      color: color),
+                if (!widget.readOnly && !none)
+                  TextButton(
+                    onPressed: () => setAmount(line, index, 1),
+                    child: const Text('Alınmadı'),
+                  ),
               ],
             ),
           ],
@@ -149,94 +173,85 @@ class _FicheDetailState extends State<FicheDetail> {
     );
   }
 
-  Widget getFicheDetailCard(PointFicheDetail ficheDetail, int index) {
-    return widget.readOnly
-        ? getFicheDetailCardSub(ficheDetail, index)
-        : Slidable(
-            key: ValueKey(index),
-            endActionPane: ActionPane(
-              motion: const ScrollMotion(),
-              children: [
-                SlidableAction(
-                  borderRadius: BorderRadius.circular(15),
-                  onPressed: (_) => setAmount(ficheDetail, index, 0),
-                  backgroundColor: Styles.carOnTheWayStatus,
-                  foregroundColor: Colors.white,
-                  icon: Icons.warehouse,
-                  label: 'Miqdar daxil et',
-                )
-              ],
-            ),
-            startActionPane: ActionPane(
-              motion: const ScrollMotion(),
-              children: [
-                SlidableAction(
-                  borderRadius: BorderRadius.circular(15),
-                  onPressed: (_) => setAmount(ficheDetail, index, 1),
-                  backgroundColor: Styles.scaffoldNegativeColor,
-                  foregroundColor: Colors.white,
-                  icon: Icons.delete,
-                  label: 'Təhvil alınmadı',
-                )
-              ],
-            ),
-            child: getFicheDetailCardSub(ficheDetail, index),
-          );
+  Widget getFicheDetailCard(PointFicheDetail line, int index) {
+    if (widget.readOnly) return getLineCard(line, index);
+    return Slidable(
+      key: ValueKey(index),
+      endActionPane: ActionPane(
+        motion: const ScrollMotion(),
+        children: [
+          SlidableAction(
+            borderRadius: BorderRadius.circular(15),
+            onPressed: (_) => setAmount(line, index, 0),
+            backgroundColor: AppColors.onTheWay,
+            foregroundColor: Colors.white,
+            icon: Icons.warehouse,
+            label: 'Miqdar daxil et',
+          )
+        ],
+      ),
+      startActionPane: ActionPane(
+        motion: const ScrollMotion(),
+        children: [
+          SlidableAction(
+            borderRadius: BorderRadius.circular(15),
+            onPressed: (_) => setAmount(line, index, 1),
+            backgroundColor: AppColors.danger,
+            foregroundColor: Colors.white,
+            icon: Icons.delete,
+            label: 'Təhvil alınmadı',
+          )
+        ],
+      ),
+      child: getLineCard(line, index),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final lines = widget.fiche.pointFicheDetails;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Qaimə təfərrüatı'),
       ),
-      floatingActionButton: widget.readOnly
+      bottomNavigationBar: widget.readOnly || isLoading
           ? null
-          : FloatingActionButton(
-              onPressed: () => allDone(widget.fiche),
-              backgroundColor: Colors.green,
-              child: const Icon(
-                Icons.save,
-                color: Colors.white,
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.done,
+                      foregroundColor: Colors.white),
+                  onPressed: () => allDone(widget.fiche),
+                  icon: const Icon(Icons.done_all),
+                  label: const Text('Təhvil ver'),
+                ),
               ),
             ),
       body: !isLoading
-          ? Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: Center(
-                        child: Text(
-                      widget.fiche.title,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 18),
-                      textAlign: TextAlign.center,
-                    )),
+          ? Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    widget.fiche.title,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 18),
+                    textAlign: TextAlign.center,
                   ),
-                  Expanded(
-                    child: Container(
-                        decoration: BoxDecoration(
-                            color: Colors.white24,
-                            borderRadius: BorderRadius.circular(15)),
-                        child: SlidableAutoCloseBehavior(
-                          child: ListView.builder(
-                            scrollDirection: Axis.vertical,
-                            itemCount: widget.fiche.pointFicheDetails.length,
-                            itemBuilder: (BuildContext context, int index) {
-                              return Container(
-                                key: Key('$index'),
-                                child: getFicheDetailCard(
-                                    widget.fiche.pointFicheDetails[index],
-                                    index),
-                              );
-                            },
-                          ),
-                        )),
+                ),
+                Expanded(
+                  child: SlidableAutoCloseBehavior(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                      itemCount: lines.length,
+                      itemBuilder: (context, index) =>
+                          getFicheDetailCard(lines[index], index),
+                    ),
                   ),
-                ],
-              ),
+                ),
+              ],
             )
           : Center(
               child: Widgets().setLoading(loadingLabel),

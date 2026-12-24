@@ -12,6 +12,7 @@ DB changes: run `docs/sql/00_full_upgrade.sql` on any server with the old versio
 - Calendar icon in the new `DateInput`, Sharing pages date fields.
 
 ## 2. Backend / database
+- Production: run `sql/00_full_upgrade.sql` to get the new `fn_getOrderReport` (section 12, each client counted once; run on the local DB 2026-12-24).
 - `sp_getCarStock` uses the ERP scalar function `fn_DepodakiMiktar` for every item (2444 items); measure and optimize if slow.
 - Other legacy stored procedures/endpoints (deferred by the user): `GetUnsharedFiches` string-built SQL (injection risk), FTP password exposed to drivers, legacy `Tokens/GetToken`.
 - Move the JWT key out of `appsettings` (env `JWT__Key`) and rotate it (it was printed once in a chat). The DB password stays in `appsettings` by user decision.
@@ -22,7 +23,7 @@ DB changes: run `docs/sql/00_full_upgrade.sql` on any server with the old versio
 
 ## 3. Mobile app (dapp)
 - Migrate the mobile app to the new login `api/v1/Auth/*` (refresh token flow), then retire `Tokens/GetToken`.
-- Replace the app logo/icon with the M+ logo (same as dbor `public/logo.png`).
+- App logo/icon stays as it is (user decision 2026-12-24).
 
 ## 4. Cleanup
 - Test accounts in the DB: `dbor_test` (Logistics) and `dbor_admin` (Administrator); remove them or change their passwords (cleanup SQL is in the header of the local test scripts; show to the user before running).

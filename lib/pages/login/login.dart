@@ -4,9 +4,8 @@ import '../../core/api_exception.dart';
 import '../../core/credential_store.dart';
 import '../../core/server_config.dart';
 import '../../core/services.dart';
-import '../../theme/styles.dart';
 import '../../util/returnmessages.dart';
-import '../../widgets/widgets.dart';
+import '../../widgets/password_field.dart';
 
 class Login extends StatefulWidget {
   const Login({super.key});
@@ -98,130 +97,135 @@ class _LoginState extends State<Login> {
   @override
   Widget build(BuildContext context) {
     if (isLoading) return Container();
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = scheme.brightness == Brightness.dark;
+    // Text and icons that sit directly on the background picture.
+    final onImage = isDark ? Colors.white : const Color(0xff24496b);
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         image: DecorationImage(
-            image: AssetImage('assets/login.png'), fit: BoxFit.cover),
+            image: const AssetImage('assets/login.png'),
+            fit: BoxFit.cover,
+            colorFilter: isDark
+                ? const ColorFilter.mode(Color(0xb3000000), BlendMode.darken)
+                : null),
       ),
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: Center(
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.only(left: 35, top: 40),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            'M+ Delivery',
-                            style: TextStyle(
-                                color: Color(0xff24496b),
-                                fontSize: 43,
-                                fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                          onPressed: () =>
-                              Navigator.pushNamed(context, '/settings'),
-                          icon: const Icon(
-                            Icons.settings,
-                            color: Colors.white,
-                            size: 40,
-                          ))
-                    ],
-                  ),
-                ),
-                const Expanded(child: SizedBox()),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                  child: Container(
-                    decoration: BoxDecoration(
-                        color: Styles.scaffoldBackgroundColorLightMode
-                            .withAlpha(225),
-                        borderRadius: BorderRadius.circular(20)),
-                    padding: const EdgeInsets.symmetric(vertical: 30),
-                    child: Container(
-                      margin: const EdgeInsets.only(left: 25, right: 25),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 500),
+              // Scrolls when the keyboard leaves too little room.
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints:
+                        BoxConstraints(minHeight: constraints.maxHeight),
+                    child: IntrinsicHeight(
                       child: Column(
                         children: [
-                          Widgets().getTextFormField(
-                              txtUsername,
-                              (newValue) {},
-                              [],
-                              Icons.person,
-                              'İstifadəçi',
-                              'İstifadəçi adınızı daxil edin',
-                              false,
-                              false),
-                          const SizedBox(height: 20),
-                          Widgets().getTextFormField(
-                              txtPassword,
-                              (newValue) => login(),
-                              [],
-                              Icons.password,
-                              'Şifrə',
-                              'Şifrənizi daxil edin',
-                              false,
-                              true),
-                          Material(
-                            type: MaterialType.transparency,
-                            child: CheckboxListTile(
-                              value: rememberMe,
-                              onChanged: (value) {
-                                setState(() => rememberMe = value ?? false);
-                                if (!rememberMe) credentials.clear();
-                              },
-                              title: const Text('Yadda saxla'),
-                              controlAffinity: ListTileControlAffinity.leading,
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Daxil ol',
-                                style: TextStyle(
-                                    fontSize: 27, fontWeight: FontWeight.w700),
-                              ),
-                              CircleAvatar(
-                                radius: 30,
-                                backgroundColor: Styles.defaultWidgetForeColor,
-                                child: isBusy
-                                    ? const SizedBox(
-                                        width: 24,
-                                        height: 24,
-                                        child: CircularProgressIndicator(
-                                            color: Colors.white,
-                                            strokeWidth: 3))
-                                    : IconButton(
-                                        color: Colors.white,
-                                        onPressed: login,
-                                        icon: const Icon(Icons.arrow_forward)),
-                              )
-                            ],
-                          ),
+                          _header(context, onImage),
+                          const Spacer(),
+                          _form(scheme),
+                          const Spacer(),
+                          Text(version,
+                              style: const TextStyle(color: Colors.white)),
                         ],
                       ),
                     ),
                   ),
                 ),
-                const Expanded(child: SizedBox()),
-                Center(
-                  child: Text(version,
-                      style: const TextStyle(color: Colors.white)),
-                ),
-              ],
+              ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, Color onImage) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(35, 16, 16, 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'M+ Delivery',
+                style: TextStyle(
+                    color: onImage, fontSize: 43, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+          // Filled, so it stays visible on the picture.
+          IconButton.filled(
+            tooltip: 'Nizamlamalar',
+            style: IconButton.styleFrom(
+                backgroundColor: scheme.surface,
+                foregroundColor: scheme.primary),
+            onPressed: () => Navigator.pushNamed(context, '/settings'),
+            icon: const Icon(Icons.settings, size: 30),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _form(ColorScheme scheme) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Material(
+        color: scheme.surface.withAlpha(235),
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.all(25),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: txtUsername,
+                autocorrect: false,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'İstifadəçi',
+                  prefixIcon: Icon(Icons.person),
+                ),
+              ),
+              const SizedBox(height: 16),
+              PasswordField(
+                controller: txtPassword,
+                label: 'Şifrə',
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => login(),
+              ),
+              CheckboxListTile(
+                value: rememberMe,
+                onChanged: (value) {
+                  setState(() => rememberMe = value ?? false);
+                  if (!rememberMe) credentials.clear();
+                },
+                title: const Text('Yadda saxla'),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52)),
+                onPressed: isBusy ? null : login,
+                child: isBusy
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 3))
+                    : const Text('Daxil ol', style: TextStyle(fontSize: 20)),
+              ),
+            ],
           ),
         ),
       ),

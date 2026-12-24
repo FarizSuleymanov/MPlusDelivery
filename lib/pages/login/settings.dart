@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/server_config.dart';
 import '../../util/returnmessages.dart';
-import '../../widgets/widgets.dart';
 
 class Settings extends StatefulWidget {
   const Settings({super.key});
@@ -36,8 +35,8 @@ class _SettingsState extends State<Settings> {
     if (uri == null ||
         !(uri.scheme == 'http' || uri.scheme == 'https') ||
         uri.host.isEmpty) {
-      ReturnMessages(context)
-          .showSnackBar('Server ünvanı http:// və ya https:// ilə başlamalıdır!', 0);
+      ReturnMessages(context).showSnackBar(
+          'Server ünvanı http:// və ya https:// ilə başlamalıdır!', 0);
       return;
     }
     await ServerConfig.save(url);
@@ -56,28 +55,33 @@ class _SettingsState extends State<Settings> {
           icon: const Icon(Icons.arrow_back),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _save,
-        child: const Icon(Icons.save, color: Colors.white),
-      ),
       body: Center(
-        child: SizedBox(
-          height: double.infinity,
-          child: SingleChildScrollView(
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 700),
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Widgets().getTextFormField(
-                    txtServerLink,
-                    (v) {},
-                    [],
-                    Icons.http,
-                    'Server',
-                    'Server yolunu qeyd edin',
-                    false,
-                    false),
-              ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: txtServerLink,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  onSubmitted: (_) => _save(),
+                  decoration: const InputDecoration(
+                    labelText: 'Server',
+                    helperText: 'Məsələn: http://192.168.1.10:5000',
+                    helperMaxLines: 3,
+                    prefixIcon: Icon(Icons.dns_outlined),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: _save,
+                  icon: const Icon(Icons.save),
+                  label: const Text('Yadda saxla'),
+                ),
+              ],
             ),
           ),
         ),

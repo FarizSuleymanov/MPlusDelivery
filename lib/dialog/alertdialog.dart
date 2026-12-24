@@ -1,13 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import '../util/format.dart';
 import 'package:mplusdelivery/model/fiche.dart';
 import 'package:mplusdelivery/util/returnmessages.dart';
 import 'package:mplusdelivery/widgets/widgets.dart';
-import '../theme/styles.dart';
 
 class ShowAlertDialog {
   Future<void> showYesNoDialog(BuildContext context, String header,
-      String message, VoidCallback onPressedYes) async {
+      String message, VoidCallback onPressedYes,
+      {String yes = 'Bəli', String no = 'Xeyr'}) async {
     return showDialog<void>(
       context: context,
       barrierDismissible: false, // user must tap button!
@@ -23,13 +24,13 @@ class ShowAlertDialog {
           ),
           actions: <Widget>[
             TextButton(
-              child: const Text('Xeyr'),
+              child: Text(no),
               onPressed: () {
                 Navigator.of(context).pop();
               },
             ),
             TextButton(
-              child: const Text('Bəli'),
+              child: Text(yes),
               onPressed: () {
                 Navigator.of(context).pop();
                 onPressedYes();
@@ -67,13 +68,13 @@ class ShowAlertDialog {
           ),
           actions: <Widget>[
             TextButton(
-              child: const Text('Xeyr'),
+              child: const Text('Ləğv et'),
               onPressed: () {
                 Navigator.of(context).pop();
               },
             ),
             TextButton(
-              child: const Text('Bəli'),
+              child: const Text('Sil'),
               onPressed: () {
                 imageList.removeAt(index);
                 Navigator.of(context).pop();
@@ -101,8 +102,8 @@ class _AmountDialogState extends State<_AmountDialog> {
   @override
   void initState() {
     super.initState();
-    txtAmount =
-        TextEditingController(text: widget.ficheDetail.deliveredAmount.toString());
+    txtAmount = TextEditingController(
+        text: formatQuantity(widget.ficheDetail.deliveredAmount));
   }
 
   @override
@@ -115,9 +116,9 @@ class _AmountDialogState extends State<_AmountDialog> {
     final ficheDetail = widget.ficheDetail;
     final deliveredAmount = double.tryParse(txtAmount.text) ?? 0;
     if (deliveredAmount > ficheDetail.amount) {
-      txtAmount.text = ficheDetail.amount.toString();
-      ReturnMessages(context).showSnackBar(
-          'Sifariş miqdarından artıq daxil edə bilməzsiniz!', 0);
+      txtAmount.text = formatQuantity(ficheDetail.amount);
+      ReturnMessages(context)
+          .showSnackBar('Sifariş miqdarından artıq daxil edə bilməzsiniz!', 0);
     } else {
       ficheDetail.deliveredAmount = deliveredAmount;
       Navigator.of(context).pop();
@@ -134,30 +135,20 @@ class _AmountDialogState extends State<_AmountDialog> {
           padding: const EdgeInsets.all(2.0),
           child: Column(
             children: [
-              Widgets().getRichText('Adı', ficheDetail.itemName, 0),
+              Widgets().getRichText('Ad', ficheDetail.itemName),
               const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Center(
-                      child: Widgets()
-                          .getRichText('Kodu', ficheDetail.itemCode, 0),
-                    ),
-                  ),
-                  Expanded(
-                    child: Center(
-                      child: Widgets().getRichText(
-                          'Midar', ficheDetail.amount.toString(), 0),
-                    ),
-                  ),
-                  Expanded(
-                    child: Center(
-                      child:
-                          Widgets().getRichText('Vahidi', ficheDetail.unit, 0),
-                    ),
-                  ),
-                ],
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 16,
+                  runSpacing: 4,
+                  children: [
+                    Widgets().getRichText('Kod', ficheDetail.itemCode),
+                    Widgets().getRichText(
+                        'Miqdar', formatQuantity(ficheDetail.amount)),
+                    Widgets().getRichText('Vahid', ficheDetail.unit),
+                  ],
+                ),
               ),
               const SizedBox(height: 10),
               TextFormField(
@@ -166,27 +157,14 @@ class _AmountDialogState extends State<_AmountDialog> {
                 controller: txtAmount,
                 inputFormatters: [
                   FilteringTextInputFormatter.deny(',', replacementString: '.'),
-                  FilteringTextInputFormatter.allow(RegExp(r'(^\d*\.?\d{0,4})')),
+                  FilteringTextInputFormatter.allow(
+                      RegExp(r'(^\d*\.?\d{0,4})')),
                 ],
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  focusedBorder: const UnderlineInputBorder(
-                      borderSide:
-                          BorderSide(color: Colors.transparent, width: 0),
-                      borderRadius: BorderRadius.all(Radius.circular(10))),
-                  enabledBorder: const UnderlineInputBorder(
-                      borderSide:
-                          BorderSide(color: Colors.transparent, width: 0),
-                      borderRadius: BorderRadius.all(Radius.circular(10))),
-                  prefixIcon: Icon(
-                    Icons.warehouse,
-                    color: Styles.defaultWidgetForeColor,
-                  ),
-                  filled: true,
-                  fillColor: Colors.white.withAlpha(200),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.warehouse),
                   labelText: 'Miqdar',
                   hintText: 'Miqdar daxil et',
-                  labelStyle: TextStyle(color: Styles.defaultWidgetForeColor),
                 ),
               )
             ],
@@ -195,8 +173,12 @@ class _AmountDialogState extends State<_AmountDialog> {
       ),
       actions: <Widget>[
         TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Ləğv et'),
+        ),
+        TextButton(
           onPressed: _confirm,
-          child: const Text('Oldu'),
+          child: const Text('Təsdiq et'),
         ),
       ],
     );
