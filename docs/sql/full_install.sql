@@ -389,17 +389,29 @@ BEGIN
     DECLARE @MikroDBName AS VARCHAR (20) = (SELECT TOP 1 set_value
                                             FROM   Settings
                                             WHERE  set_name = 'MikroDBName');
+    -- Unit the car stock is shown in: line number 1..4 of the item's units (setting CarStockUnit).
+    DECLARE @UnitNo int = ISNULL((SELECT TOP 1 TRY_CAST(set_value AS int) FROM dbo.Settings WHERE set_name = 'CarStockUnit'), 1);
+    IF @UnitNo NOT BETWEEN 1 AND 4 SET @UnitNo = 1;
+    DECLARE @N AS NVARCHAR (1) = CAST (@UnitNo AS NVARCHAR (1));
+    -- Unit 1 is the main unit. For 2..4 Mikro keeps a coefficient: negative = main units in one such unit,
+    -- positive = such units in one main unit. An item without that unit keeps the main unit (factor 1).
+    DECLARE @Name AS NVARCHAR (40) = CASE WHEN @UnitNo = 1 THEN N'sto_birim1_ad' ELSE N'sto_birim' + @N + N'_ad' END;
+    DECLARE @K AS NVARCHAR (40) = CASE WHEN @UnitNo = 1 THEN N'0' ELSE N'sto_birim' + @N + N'_katsayi' END;
     DECLARE @Query AS NVARCHAR (MAX) = N'select 
  m.sto_kod ItemCode
 ,m.sto_isim ItemName
 ,m.qaliq  Amount
 ,m.qaliq Stock
 ,m.sto_birim1_ad Unit
+,cast(case when m.unit_name<>'''' and m.k<0 then -m.k when m.unit_name<>'''' and m.k>0 then 1.0/m.k else 1 end as float) UnitFactor
+,case when m.unit_name<>'''' and m.k<>0 then m.unit_name else m.sto_birim1_ad end SelectedUnit
 from (select 
  sto_kod 
 ,sto_isim
 ,' + @MikroDBName + '.dbo.fn_DepodakiMiktar(sto_kod,' + CAST (@Warehouse AS VARCHAR) + ',null) qaliq
 ,sto_birim1_ad 
+,isnull(' + @Name + ','''') unit_name
+,cast(' + @K + ' as float) k
 from ' + @MikroDBName + '.dbo.STOKLAR stk ) m
 where m.qaliq>0
 order by m.sto_isim';
@@ -703,21 +715,30 @@ END
 GO
 
 -- Stock of one warehouse: SUM(ONHAND) of the Logo view LV_fff_pp_GNTOTST per item (only > 0), in the item's main unit.
+-- UnitFactor = main units in one unit of the CarStockUnit line (ITMUNITA CONVFACT2/CONVFACT1), SelectedUnit = its name.
+-- An item without that unit keeps the main unit (factor 1). Qty stays in the main unit.
 -- The Logo database needs that view and the indexed views LV_fff_pp_STINVTOT_V1..V5 under it.
 CREATE   PROCEDURE dbo.sp_LogoGetCarStock
     @Warehouse int
 AS
 BEGIN
     SET NOCOUNT ON;
+    -- Unit the car stock is shown in: line number 1..4 of the item's units (setting CarStockUnit).
+    DECLARE @UnitNo int = ISNULL((SELECT TOP 1 TRY_CAST(set_value AS int) FROM dbo.Settings WHERE set_name = 'CarStockUnit'), 1);
+    IF @UnitNo NOT BETWEEN 1 AND 4 SET @UnitNo = 1;
     DECLARE @Sql nvarchar(max) = N'
-        SELECT i.[CODE], i.[NAME], q.[Qty], ISNULL(u.[NAME], '''') AS Unit
+        SELECT i.[CODE], i.[NAME], q.[Qty], ISNULL(u.[NAME], '''') AS Unit,
+               CAST(CASE WHEN a.[CONVFACT1] > 0 AND a.[CONVFACT2] > 0 THEN a.[CONVFACT2] / a.[CONVFACT1] ELSE 1 END AS float) AS UnitFactor,
+               ISNULL(CASE WHEN a.[CONVFACT1] > 0 AND a.[CONVFACT2] > 0 THEN s.[NAME] ELSE u.[NAME] END, '''') AS SelectedUnit
         FROM (SELECT t.[STOCKREF], SUM(t.[ONHAND]) AS Qty FROM {LV}GNTOTST t WHERE t.[INVENNO] = @Warehouse
               GROUP BY t.[STOCKREF] HAVING SUM(t.[ONHAND]) > 0) q
         INNER JOIN {FIRM}ITEMS i ON i.[LOGICALREF] = q.[STOCKREF]
         LEFT JOIN {FIRM}UNITSETL u ON u.[UNITSETREF] = i.[UNITSETREF] AND u.[MAINUNIT] = 1
+        LEFT JOIN {FIRM}UNITSETL s ON s.[UNITSETREF] = i.[UNITSETREF] AND s.[LINENR] = @UnitNo AND s.[MAINUNIT] = 0
+        LEFT JOIN {FIRM}ITMUNITA a ON a.[ITEMREF] = i.[LOGICALREF] AND a.[UNITLINEREF] = s.[LOGICALREF]
         ORDER BY i.[NAME];';
     EXEC dbo.sp_LogoPrepareSql @Sql OUTPUT;
-    EXEC sys.sp_executesql @Sql, N'@Warehouse int', @Warehouse;
+    EXEC sys.sp_executesql @Sql, N'@Warehouse int, @UnitNo int', @Warehouse, @UnitNo;
 END
 GO
 
@@ -1035,6 +1056,7 @@ GO
 INSERT INTO dbo.Settings(set_name, set_value) VALUES
     ('AddImages', N'0'),
     ('AiAutoDistribute', N'0'),
+    ('CarStockUnit', N'1'),
     ('ErpType', N'Mikro'),
     ('FTPPassword', N''),
     ('FTPPort', N'21'),
