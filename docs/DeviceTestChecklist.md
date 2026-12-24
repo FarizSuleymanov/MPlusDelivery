@@ -15,3 +15,4 @@ The server runs on plain `http://` for now: the manifest has `usesCleartextTraff
 9. Menu: logout returns to login; back button does not return into the app.
 10. Another device with the same user, then change password on one: the other is sent to login at its next refresh.
 11. Set the phone font size to the largest and switch dark mode: every screen stays readable, buttons are reachable by scrolling.
+12. Orders > Xəritə: pins match the clients; tapping a pin opens the card; "Waze ilə get" navigates to that point and the status does not change; clients without coordinates are counted in the note on top. The map needs internet.

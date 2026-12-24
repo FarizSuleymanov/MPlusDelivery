@@ -1,3 +1,4 @@
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/services.dart';
 import '../../dialog/alertdialog.dart';
@@ -27,6 +28,9 @@ class DeliveryController extends ChangeNotifier {
   bool loadFailed = false;
   String labelLoading = 'Yenilənir...';
   List<Point> listPoints = [];
+
+  /// Where the driver was at the last load (shown on the map).
+  LatLng? driverPosition;
 
   /// null until the first successful load.
   OrderReport? report;
@@ -92,6 +96,7 @@ class DeliveryController extends ChangeNotifier {
         return; // the user has been told; keep the current list
       }
 
+      driverPosition = LatLng(position.latitude, position.longitude);
       labelLoading = 'Yenilənir...';
       _changed();
       await loadSettings(refresh: refreshSettings);
@@ -164,7 +169,8 @@ class DeliveryController extends ChangeNotifier {
         .toList();
 
     if (checkStatusOfPointsOnTheWay.isNotEmpty) {
-      ReturnMessages(context).showSnackBar('Artıq yola çıxdığınız mağaza var!', 0);
+      ReturnMessages(context)
+          .showSnackBar('Artıq yola çıxdığınız mağaza var!', 0);
       return;
     }
 
